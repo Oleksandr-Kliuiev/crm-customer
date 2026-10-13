@@ -15,19 +15,29 @@
 | Стадия | Артефакт | Гейт | Статус |
 |---|---|---|---|
 | S0. Архитектура, выполнимость и пакет S1 | [architecture.md](architecture.md), [feasibility.md](feasibility.md) v0.1, [dev/conventions.md](dev/conventions.md), [stages/S1-foundation.md](stages/S1-foundation.md), [AGENTS.md](../AGENTS.md), [CLAUDE.md](../CLAUDE.md) | решение пользователя | **Архитектура утверждена пользователем 2026-10-13.** Независимое ревью (Astra и Fable, `xhigh`) проведено; по прямому указанию пользователя гейт не блокирует разработку, замечания перенесены в [backlog.md](backlog.md). Контракты этапов не блокируют и уточняются в ходе работы |
-| S1. Платформа и фундамент (WP0 + WP1): чекпоинты S1.1, S1.2, S1.3 | [stages/S1-foundation.md](stages/S1-foundation.md) | приёмка по запросу пользователя | в работе |
+| S0.1. Смена платформы: Azure отменён, VPS Hostinger + Docker Compose, Entra ID сохраняется (решение пользователя 2026-10-13) | [architecture.md](architecture.md) и [feasibility.md](feasibility.md) v0.2 (D17–D29), [ops/vps-platform.md](ops/vps-platform.md) | архитектурный гейт Astra + Fable `xhigh` (глобальная политика требует его для существенных изменений архитектуры); старт S1.3 — после гейта или явного решения пользователя ([S1.3-local-prod.md](stages/S1.3-local-prod.md) §8) | документы обновлены и уточнены по итогам проработки 2026-10-13; независимое ревью не проводилось — **pending** |
+| S1. Платформа и фундамент (WP0 + WP1) | [stages/S1-foundation.md](stages/S1-foundation.md), контракты — [stages/S1-contracts.md](stages/S1-contracts.md) | приёмка по запросу пользователя | в работе |
+| — S1.1 Монорепозиторий и локальная платформа; S1.2 Вход, доступ, аудит, база GDPR | [stages/S1-foundation.md](stages/S1-foundation.md) §3 | приёмка по запросу пользователя | реализованы (main `3a1a588`, CI зелёный) |
+| — ~~S1.3 Azure и доставка~~ | [stages/S1-foundation.md](stages/S1-foundation.md) §3 | — | **отменено 2026-10-13** |
+| — S1.3 Локальный production-like стек: S1.3a (код), S1.3b (стек) | [stages/S1.3-local-prod.md](stages/S1.3-local-prod.md) | гейт S0.1 или решение пользователя до старта; приёмка каждой точки остановки — по запросу пользователя | не начато |
+| — S1.4 Развёртывание на VPS Hostinger | [stages/S1.4-hostinger.md](stages/S1.4-hostinger.md) | приёмка по запросу пользователя; запуск с реальными данными — решение пользователя | не начато; покупка и аккаунты — действия пользователя |
 | S2. Ядро CRM, формы, мероприятия, базовая почта (WP2–WP4, MVP) | — | приёмка по запросу пользователя | не начато |
 | S3. Заявки, канбан, оценка, ИИ (WP6) | — | приёмка по запросу пользователя | не начато |
 | S4. Бронирование и подписание (WP5) | — | архитектурный гейт по варианту бронирования + приёмка | не начато |
 
-Что нужно до старта S1 — [stages/S1-foundation.md](stages/S1-foundation.md) §6. Ответы клиента на вопросы
-из [feasibility.md](feasibility.md) §7 нужны до начала соответствующих этапов, для S1 — прежде всего вопрос 2.
+Что нужно до старта S1 — [stages/S1-foundation.md](stages/S1-foundation.md) §6, S1.3 — [S1.3-local-prod.md](stages/S1.3-local-prod.md) §8,
+S1.4 — [S1.4-hostinger.md](stages/S1.4-hostinger.md) §2–§3. Ответы клиента на вопросы из [feasibility.md](feasibility.md) §7 нужны
+до начала соответствующих этапов; для S1.4 — вопросы 2 и 14–20.
 
 ## Повторная проверка фактов
 
 Факты, зависящие от времени, перепроверяются перед этапом, который на них опирается: инструменты (pnpm 11.11.0 —
-проверено локально 2026-10-12) — S1.1; Bookings, Graph — S4; Brevo и его вебхуки — S2; Azure OpenAI и Claude в Foundry — S3;
-провайдеры и уровни подписи BankID — S4.
+проверено локально 2026-10-12) — S1.1; версии и известные уязвимости Caddy, ClamAV, pgBackRest, restic, образа PostgreSQL —
+S1.3; планы, цены, ДЦ, условия, DPA и субпроцессоры Hostinger, цены и средства защиты хранилищ копий (object lock, политики),
+мониторинг, условия Tailscale или альтернативы, лимиты GHCR — S1.4 (до покупки); переход ClamAV на новый LTS — до 2027-08-15;
+регистрации Entra, сроки учётных данных, биллинг гостей B2B — S1.4; Brevo и его вебхуки — S2; ИИ-провайдеры
+([feasibility.md](feasibility.md) §3.3: Azure OpenAI EU, Mistral EU, Claude через Bedrock/Vertex, OpenAI EU) — S3;
+Bookings, Graph, провайдеры и уровни подписи BankID — S4.
 
 ## Учёт трудозатрат
 

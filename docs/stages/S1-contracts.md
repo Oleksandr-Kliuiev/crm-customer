@@ -2,6 +2,8 @@
 
 > Рабочее приложение к [S1-foundation.md](S1-foundation.md): ориентир, а не блокирующая спецификация.
 > Отклонения допустимы, если они обоснованы и отражены в отчёте; открытые вопросы — [backlog.md](../backlog.md).
+> 2026-10-13: Azure отменён ([architecture.md](../architecture.md) v0.2) — §4–§6 обновлены под VPS и Docker Compose;
+> конфигурация и стек — [S1.3-local-prod.md](S1.3-local-prod.md), prod — [S1.4-hostinger.md](S1.4-hostinger.md).
 
 ## 1. Объём схемы S1
 
@@ -63,6 +65,8 @@ PII-реестр `identity`: `users.email`, `users.display_name`, `sessions.ip_h
 | `queue.enqueue_public()` | EXECUTE | — | — | владелец |
 | `queue.enqueue_staff()` | — | EXECUTE | — | владелец |
 | схема `graphile_worker` | — | — | USAGE + права, нужные worker | владелец |
+| `documents` (S1.3) | — (INSERT — с формами S2) | SELECT (INSERT — с загрузками S2) | SELECT/INSERT/UPDATE/DELETE | владелец |
+| `ops_status` (S1.3) | — | — | SELECT/INSERT/UPDATE | владелец |
 
 - Объекты создаются под `SET ROLE migrator`, поэтому принадлежат групповой роли, а RLS действует для ролей приложений.
 - RLS в S1 проверяется на таблице-образце, которую создаёт интеграционный тест (не миграция).
@@ -91,12 +95,13 @@ PII-реестр `identity`: `users.email`, `users.display_name`, `sessions.ip_h
 - Срок сессии — 8 ч абсолютный, без продления от активности.
 - На каждом запросе `requireUser()` читает `users.active` и `users.roles` из БД (без кэша дольше запроса).
 - Роли обновляются при каждом входе из claim `roles` и задачей `roles.sync` каждые 15 мин
-  (Graph, `Application.Read.All` у `id-worker`). Максимальная задержка снятия роли — 15 мин.
+  (Graph, `Application.Read.All` у регистрации `crm-worker`, вход по сертификату; до 2026-10-13 — managed identity `id-worker`).
+  Максимальная задержка снятия роли — 15 мин.
 - Отзыв администратором удаляет сессии пользователя немедленно.
 - Отключение сотрудника: ИТ блокирует учётку в Entra и снимает назначение; администратор CRM отзывает сессии.
 - Приёмка S1.2: повтор запроса со старым cookie после отзыва → 401; сессия старше 8 ч при непрерывной активности
   → 401; снятие роли через `roles.sync` → 403 в течение одного цикла задачи.
-- MFA обеспечивает политика тенанта; требование клиента и фактическая политика фиксируются в чек-листе ИТ (S1.3).
+- MFA обеспечивает политика тенанта; требование клиента и фактическая политика фиксируются в чек-листе ИТ (S1.4).
 
 ## 5. Маршруты без входа и исходящие вызовы
 
@@ -106,22 +111,32 @@ PII-реестр `identity`: `users.email`, `users.display_name`, `sessions.ip_h
 | staff | `/api/auth/*` (Better Auth) | протокол OIDC: state, PKCE, nonce, проверка issuer |
 | public | все маршруты | капча, rate limit, Zod, лимиты размера; запись — только через §3 |
 
+Выдача файлов (`/api/documents/[id]`, S1.3) в исключения не входит: `requireApiUser()` и политика обязательны.
+
 Тест S1.2 перечисляет route handlers и server actions `apps/staff`; любой обработчик вне таблицы без
 `requireUser()` проваливает тест.
 
 Разрешённые исходящие вызовы вне worker: staff → Entra ID (вход), staff/public → Brreg (только чтение, через адаптер),
-public → сервис капчи (проверка токена), staff/public → Blob (выдача SAS / запись в карантин). Всё с побочными
-эффектами во внешних системах — только worker.
+public → сервис капчи (проверка токена), staff/public → сервис отчётов об ошибках (GlitchTip или Sentry, без PII).
+Файлы — не внешний вызов: тома сервера через `StoragePort` (public — запись только в `inbox-public`, staff — чтение `files`
+и запись в `inbox-staff`; `quarantine` и `files` пишет только worker); до 2026-10-13 здесь стояло «staff/public → Blob
+(выдача SAS / запись в карантин)».
+Всё с побочными эффектами во внешних системах — только worker.
 
 ## 6. Соединения с PostgreSQL
 
-- Azure: пароль — токен Entra, получаемый через managed identity в callback пароля драйвера; переподключение при
-  истечении токена.
-- Размеры пулов: staff 5, public 3, worker 4 + 1 соединение LISTEN Graphile Worker, migrate 2. Максимум реплик в Bicep:
-  staff 2, public 2, worker 1 — итого не больше 33 соединений из ~50 доступных на B1ms.
-- Worker подключается напрямую, не через встроенный PgBouncer (LISTEN/NOTIFY).
-- Bootstrap в Azure: `id-migrate` назначен Entra-администратором сервера в Bicep; `job-migrate` работает внутри VNet,
-  идемпотентно создаёт принципалы managed identity, выдаёт им групповые роли и запускает миграции под `SET ROLE migrator`.
+- Во всех средах — LOGIN-роли `crm_staff`, `crm_public`, `crm_worker`, `crm_migrate` с паролями (SCRAM-SHA-256); вне
+  `APP_ENV=local` строка подключения — только из файла-секрета (`DATABASE_URL_<APP>_FILE`). Роли приложений входят только
+  из сети `db` стека (фиксированный CIDR в `pg_hba`); порт 5432 не публикуется.
+- Размеры пулов: staff 5, public 3, worker 4 + 1 соединение LISTEN Graphile Worker, migrate 2. Один экземпляр каждого
+  сервиса; при выкатке старый контейнер останавливается до старта нового — с запасом на `pg_dump`, `checks.sh` и psql
+  администратора хватает `max_connections` = 100 (значение — в `postgresql.conf` образа).
+- PgBouncer не используется (LISTEN/NOTIFY Graphile Worker, малое число соединений).
+- Bootstrap и миграции — две точки входа, выбор командой, не `APP_ENV` ([S1.3-local-prod.md](S1.3-local-prod.md), шаг 4):
+  `bootstrap` (профиль `ops`, uid 999, суперпользователь — peer через сокет; единственный получает все пароли ролей)
+  идемпотентно создаёт LOGIN-роли, меняет пароль только при расхождении с SCRAM-верификатором, мигрирует под
+  `SET ROLE migrator` и выдаёт членство в группах; `migrate` при выкатке — только `crm_migrate`, без суперпользователя.
+- Отменено 2026-10-13: пароль-токен Entra через managed identity, лимит B1ms и реплики в Bicep, `id-migrate`/`job-migrate` в VNet.
 
 ## 7. Платформенные типы
 

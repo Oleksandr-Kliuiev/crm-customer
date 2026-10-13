@@ -1,26 +1,31 @@
 # AI Context Map
 
 S1.1: монорепозиторий, платформа, очередь, приложения, образы и интеграционные тесты; S1.2: вход, доступ (identity),
-аудит (audit), приватность (privacy).
+аудит (audit), приватность (privacy). 2026-10-13: Azure отменён — S1.3 (локальный production-like стек `infra/`) и S1.4
+(VPS Hostinger); строки с пометкой «до S1.3» описывают код, который S1.3 заменяет.
 Карта дополняется по мере появления модулей (модуль → входные файлы → тесты).
 
 | Задача | Читать сначала | Не загружать целиком |
 |---|---|---|
 | Правила для агентов, инварианты, команды | [../AGENTS.md](../AGENTS.md) | — |
-| Текущий этап S1: объём, проверки, точка остановки | [stages/S1-foundation.md](stages/S1-foundation.md) | — |
+| Этап S1: объём, статус чекпоинтов, оценка | [stages/S1-foundation.md](stages/S1-foundation.md) | — |
+| Чекпоинт S1.3: S1.3a — удаление Azure, конфигурация, сертификаты Entra, файлы и сканирование; S1.3b — локальный production-like стек, копии, выкатка, проверки | [stages/S1.3-local-prod.md](stages/S1.3-local-prod.md) | — |
+| Чекпоинт S1.4: VPS Hostinger, выкатка из CI, внешние копии, мониторинг, Entra в тенанте клиента | [stages/S1.4-hostinger.md](stages/S1.4-hostinger.md) | — |
 | Контракты S1: схема, привилегии, очередь, сессии, маршруты | [stages/S1-contracts.md](stages/S1-contracts.md) | — |
 | Открытые технические вопросы | [backlog.md](backlog.md) | — |
 | Как писать код и тесты | [dev/conventions.md](dev/conventions.md) | — |
 | Требования клиента | [source/prosjektplan.md](source/prosjektplan.md) | `Prosjektplan CRM-system.docx` (бинарный исходник) |
-| Архитектура: стиль, Azure, доступ | [architecture.md](architecture.md) §1–§6 | — |
+| Архитектура: стиль, платформа (VPS, Docker Compose), доступ, учётные данные Entra | [architecture.md](architecture.md) §1–§6 | — |
 | Модули, структура репозитория, модель данных | [architecture.md](architecture.md) §7–§9 | — |
-| Потоки, фоновые задачи, безопасность, CI/CD | [architecture.md](architecture.md) §10–§13 | — |
+| Потоки, фоновые задачи, безопасность, среды, секреты, выкатка, копии, наблюдаемость | [architecture.md](architecture.md) §10–§13 | — |
+| Решения (ADR), отменённые решения Azure, отклонённые предложения проработки | [architecture.md](architecture.md) §14 (D17–D28 — VPS, D29 — ИИ) | — |
+| Эксплуатация VPS: хост, локальный стек, секреты, выкатка, копии и изоляция восстановления, мониторинг, логи без PII, регулярные работы | [ops/vps-platform.md](ops/vps-platform.md) | — |
 | Выполнимость по функциям, оценки, расходы, вопросы клиенту | [feasibility.md](feasibility.md) §1–§7 | — |
-| Проверенные факты о сервисах, ценах и праве (с датой и источниками) | [feasibility.md](feasibility.md) §3, §5, §8 | — |
+| Проверенные факты о сервисах, ценах и праве (с датой и источниками); Hostinger — §3.2, ИИ-провайдеры S3 — §3.3 | [feasibility.md](feasibility.md) §3, §5, §8 | — |
 | Роли моделей, гейты, статус стадий | [WORKFLOW.md](WORKFLOW.md) | — |
 | Корневые скрипты, workspace, версии Node/pnpm, supply-chain настройки | `package.json`, `pnpm-workspace.yaml`, `.nvmrc` | `pnpm-lock.yaml` |
 | Общие tsconfig, ESLint (правила границ модулей и классов UI), Vitest | `packages/config/` (`tsconfig.base.json`, `eslint/index.js`, `eslint/module-boundaries.js`, `eslint/design-classes.js`, `eslint/ui-attribute-literals.js`, `vitest.shared.js`), корневые `eslint.config.js`, `vitest.config.ts` | — |
-| Платформа: конфигурация из env (Zod) | `packages/core/src/platform/config/` (`load.ts`, `schema.ts`), `.env.example` | — |
+| Платформа: конфигурация из env (Zod); с S1.3 — секреты из `<ИМЯ>_FILE`, контракт — [S1.3-local-prod.md](stages/S1.3-local-prod.md) §5 | `packages/core/src/platform/config/` (`load.ts`, `schema.ts`), `.env.example` | — |
 | Платформа: логгер без PII, correlation id | `packages/core/src/platform/logger/` | — |
 | Платформа: ошибки, UUIDv7, `UserContext`/`withUserContext`, редактирование URL в телеметрии | `packages/core/src/platform/` (`errors.ts`, `ids.ts`, `user-context.ts`, `telemetry/redact-url.ts`); публичный API — `index.ts` | — |
 | БД: клиент Drizzle, пулы, readiness-пинг | `packages/db/src/client.ts`, `packages/db/src/index.ts`; правила — `packages/db/AGENTS.md` | — |
@@ -37,13 +42,14 @@ S1.1: монорепозиторий, платформа, очередь, при
 | Тест токенов (темы, `@theme`, контраст, hex; шкалы, тени, фокус — `tokens-scale.test.ts`) и lint запрещённых классов | `packages/ui/src/styles/tokens.test.ts`, `tokens-scale.test.ts` + `tokens-spec/` (`expected.ts` — таблицы из tokens.md), `packages/config/eslint/design-classes.js` | — |
 | Шрифт Inter (только staff) | `apps/staff/src/app/fonts.ts` | — |
 | Строки интерфейса приложения | `apps/<app>/messages/{nb,en}.json` (общие — `packages/ui/messages/`) | — |
-| Телеметрия OpenTelemetry → Application Insights | `packages/telemetry/src/` (`start.ts`, `redacting-span-processor.ts`); вызов — `apps/*/src/instrumentation-node.ts`, `apps/worker/src/main.ts` | — |
+| Телеметрия: OpenTelemetry с редактированием URL (до S1.3 — экспорт в Application Insights; S1.3 удаляет экспортёр и добавляет отчёты об ошибках) | `packages/telemetry/src/` (`start.ts`, `redacting-span-processor.ts`); вызов — `apps/*/src/instrumentation-node.ts`, `apps/worker/src/main.ts` | — |
 | Интеграционные тесты: очередь, гранты, повторный migrate | `packages/db/src/__int__/` (`queue.test.ts`, `migrate.test.ts`) | — |
 | Интеграционные тесты: worker выполняет `platform.ping` | `apps/worker/test/int/ping.test.ts` | — |
 | Интеграционные тесты: заголовки, CSP, healthz/readyz на standalone-сервере | `apps/staff/test/int/server.test.ts`, `apps/public/test/int/server.test.ts` | — |
 | Тестовые помощники: PostgreSQL в Testcontainers с миграциями, env из `.env.example`, сборка и запуск standalone, проверки nonce и атрибутов `<html>` | `packages/db/src/testing/` (`@crm/db/testing`), `packages/web/src/testing/` (`@crm/web/testing`: `next-server.ts`, `page-checks.ts`) | — |
 | Docker-образы (multi-stage, `node:24` по digest, не root) | `apps/<app>/Dockerfile`, `.dockerignore`; сборка из корня: `docker build -f apps/<app>/Dockerfile .`; smoke: `tools/ci/image-smoke.sh <app>` | — |
-| Локальная среда (PostgreSQL 17, Azurite, Mailpit) | `docker-compose.yml`, `.env.example` | — |
+| Зависимости `pnpm dev` (PostgreSQL 17, Mailpit; Azurite — до S1.3) | `docker-compose.yml`, `.env.example` | — |
+| Production-like стек (S1.3, создаётся): compose, Caddy, образ PostgreSQL + pgBackRest, ClamAV, копии, скрипты выкатки и проверок | `infra/` (README, `compose*.yaml`, `scripts/`); порядок работ — [ops/vps-platform.md](ops/vps-platform.md) | — |
 | Бюджет контекста (≤ 700 строк), сбор тестов проектами Vitest, отсутствие циклов модулей core | `tools/context-budget.ts`, `tools/*.test.ts` | — |
 | CI | `.github/workflows/ci.yml` | — |
 | Вход и доступ (S1.2): Better Auth + Entra ID, сессии, роли, политика, `roles.sync` | `packages/core/src/identity/AGENTS.md`, `identity/index.ts`; итоги спайка — [spikes/s1.2-better-auth-entra.md](spikes/s1.2-better-auth-entra.md) | — |
@@ -54,8 +60,9 @@ S1.1: монорепозиторий, платформа, очередь, при
 | Язык пользователя (`users.locale`) и возврат после входа | `apps/staff/src/i18n/locale.ts`, `src/app/actions.ts`, `src/server/return-path.ts`, `src/proxy.ts` | — |
 | E2E staff: стек (Testcontainers + mock Entra ID), вход ролями, матрица доступа, axe, фокус | `apps/staff/e2e/` (`support/serve.ts`, `support/session.ts`, `support/personas.ts`, `auth.setup.ts`, `access.spec.ts`, `admin.spec.ts`, `a11y.spec.ts`), `playwright.config.ts` | `test-results/`, `playwright-report/` |
 | Mock Entra ID (локально, интеграционные тесты, E2E) | `packages/oidc-mock/src/` (`server.ts`, `tokens.ts`, `cli.ts`); персоны dev-тенанта — `packages/integrations/graph/fixtures/dev-directory.ts` | — |
-| Graph-порт и fake-адаптер (`roles.sync`) | `packages/integrations/graph/` (`port.ts`, `fake.ts`) | — |
-| Регистрация приложения в Entra, переключение с mock | [ops/entra-app-registration.md](ops/entra-app-registration.md) | — |
+| Graph-порт и fake-адаптер (`roles.sync`); адаптер `entra` по сертификату — S1.3 | `packages/integrations/graph/` (`port.ts`, `fake.ts`) | — |
+| Регистрации `crm-staff` и `crm-worker` в Entra (сертификаты), переключение с mock | [ops/entra-app-registration.md](ops/entra-app-registration.md) | — |
+| Локальный `.env`: переход с mock OIDC на тестовую регистрацию Entra (client secret, только `APP_ENV=local`; доработка — бэклог 47) | `tools/dev/use-entra.sh` | — |
 | Аудит (S1.2): `audit_log`, коды событий, запись, список для `/admin/audit`, `audit.purge_before` | `packages/core/src/audit/AGENTS.md`, `audit/index.ts`; SQL — `packages/db/migrations/0006_audit_privacy_functions.sql` | — |
 | Приватность (S1.2): `retention_rules`, `erasure_log`, PII-реестр и тест полноты, `privacy.retention`, `privacy.anonymize_user` | `packages/core/src/privacy/AGENTS.md`, `privacy/index.ts`; типы реестра и `pii()` — `platform/pii.ts`; реестр identity — `identity/pii.ts` | — |
 | RLS: образец политик, `withUserContext` без утечек при пуле из одного соединения | `packages/db/AGENTS.md` (раздел RLS), `packages/db/src/__int__/rls.test.ts` | — |

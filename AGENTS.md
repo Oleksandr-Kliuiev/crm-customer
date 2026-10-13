@@ -1,11 +1,13 @@
-# AGENTS.md — CRM (Azure + Entra ID)
+# AGENTS.md — CRM (Docker Compose на VPS + Entra ID)
 
 Правила для агентов в этом репозитории. Дополняют глобальные правила пользователя; прямые указания пользователя
 имеют приоритет.
 
 ## Статус
 
-Архитектура утверждена пользователем 2026-10-13; идёт этап S1 (см. [docs/WORKFLOW.md](docs/WORKFLOW.md)).
+Архитектура утверждена пользователем 2026-10-13; в тот же день инфраструктура Azure отменена: сначала локальный
+production-like стек (S1.3), затем VPS Hostinger (S1.4); вход через Entra ID сохраняется ([docs/architecture.md](docs/architecture.md) v0.2).
+Идёт этап S1 (см. [docs/WORKFLOW.md](docs/WORKFLOW.md)).
 Брифы и контракты этапов — рабочие ориентиры, а не блокирующие спецификации: решения уточняются в ходе разработки.
 
 ## Порядок чтения
@@ -36,11 +38,12 @@
    Исключения — только маршруты из [S1-contracts.md](docs/stages/S1-contracts.md) §5 (health, readiness, обработчик входа);
    тест перечисляет обработчики и падает на любом другом без `requireUser()`.
 2. `apps/public` не получает секретов интеграций; пишет только входящие данные (`submissions`, `inbound_webhooks`,
-   карантин Blob) и ставит задачи только через `queue.enqueue_public()` с белым списком задач.
+   том `inbox-public`) и ставит задачи только через `queue.enqueue_public()` с белым списком задач.
 3. Вызовы с побочными эффектами во внешних системах (почта, подписание, Graph, ИИ) — только из `apps/worker`
    через порты `packages/integrations/*`. Разрешённые исходящие вызовы staff и public перечислены в S1-contracts.md §5.
-4. Секреты — только через модуль конфигурации из переменных окружения (в Azure — ссылки Key Vault);
-   никаких секретов в коде, тестах и git.
+4. Секреты — только через модуль конфигурации: вне `APP_ENV=local` (с S1.3) — из файлов (`<ИМЯ>_FILE`, файлы-секреты Compose;
+   источник prod — зашифрованный SOPS-файл), не из значений переменных окружения; никаких открытых секретов в коде,
+   тестах и git (заглушки для mock — только с `APP_ENV=local`).
 5. Персональные данные не попадают в логи и телеметрию — только идентификаторы.
 6. `audit_log` и `activities` — append-only и без персональных данных заявителей и участников (только идентификаторы);
    удаление и анонимизация в них — только через SECURITY DEFINER функции модуля `privacy`/`audit`.
@@ -53,13 +56,14 @@
 | Команда | Что делает |
 |---|---|
 | `pnpm install --frozen-lockfile` | зависимости |
-| `docker compose up -d` | PostgreSQL 17 (127.0.0.1:5433), Azurite, Mailpit; до этого `cp .env.example .env` |
+| `docker compose up -d` | зависимости для `pnpm dev`: PostgreSQL 17 (127.0.0.1:5433), Mailpit (Azurite — до S1.3); до этого `cp .env.example .env` |
 | `pnpm db:migrate` | локальный bootstrap ролей, схема Graphile Worker, SQL-миграции; повторный запуск — no-op |
 | `pnpm dev` | staff (http://localhost:3000), public (http://localhost:3001), worker; переменные — из корневого `.env` |
 | `pnpm typegen` | типы маршрутов Next.js (`next-env.d.ts`, `.next/types`; в .gitignore) — нужны lint и typecheck |
 | `pnpm check` | typegen, lint, typecheck, unit, бюджет контекста |
 | `pnpm test:int` | интеграционные тесты (Testcontainers) |
 | `pnpm test:e2e` | Playwright |
+| `pnpm stack:*`, `pnpm test:stack` | появятся в S1.3: production-like стек `infra/` (Caddy, ClamAV, копии, восстановление) — [S1.3-local-prod.md](docs/stages/S1.3-local-prod.md) §3, шаг 6 |
 
 ## Размер и границы
 

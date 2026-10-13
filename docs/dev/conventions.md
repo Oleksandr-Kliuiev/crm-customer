@@ -11,13 +11,13 @@
 | Пакеты | pnpm 11, workspaces | поле `packageManager`; в CI — `--frozen-lockfile` |
 | Язык | TypeScript strict | плюс `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` |
 | Веб | Next.js App Router, React, Tailwind, shadcn/ui | `output: "standalone"`; актуальная стабильная версия фиксируется в S1.1 |
-| БД | PostgreSQL 17 (локально тот же мажор, что в Azure), Drizzle ORM + drizzle-kit | SQL-миграции в git |
-| Очередь | Graphile Worker | схему очереди мигрирует `job-migrate` |
+| БД | PostgreSQL 17 (Debian-образ; dev, тесты и prod — один мажор и одна база образа), Drizzle ORM + drizzle-kit | SQL-миграции в git |
+| Очередь | Graphile Worker | схему очереди мигрирует `pnpm db:migrate`, в стеке — сервис `migrate` |
 | Вход | Better Auth, провайдер Microsoft (Entra ID) | ADR D3; спайк в S1.2 |
 | Валидация | Zod | на всех границах |
 | i18n | next-intl | `nb` (норвежский bokmål) по умолчанию, `en`; во всех интерфейсах, включая публичные формы |
 | Тесты | Vitest, Testcontainers, Playwright + axe | — |
-| Телеметрия | OpenTelemetry → Application Insights | выключена без connection string |
+| Телеметрия | OpenTelemetry (редактирование URL); ошибки — Sentry SDK → GlitchTip | до S1.3 — экспорт в Application Insights; с S1.3 экспортёра нет, отчёты об ошибках выключены без DSN |
 
 Версии фиксируются lockfile в S1.1. Мажорные обновления — отдельной задачей с прогоном всех проверок.
 
@@ -36,10 +36,10 @@ packages/
   integrations/ <сервис>/port.ts, adapter.ts, fake.ts, fixtures/
   ui/           компоненты shadcn/ui, токены темы, RootDocument/AppShell, общие строки, общий рендер форм
   web/          общее для Next.js-приложений: CSP и заголовки, proxy с nonce, пробы healthz/readyz, тестовые помощники
-  telemetry/    OpenTelemetry → Application Insights с редактированием URL, исключений и PII
+  telemetry/    OpenTelemetry с редактированием URL, исключений и PII; отчёты об ошибках (S1.3)
   emails/       layout писем (React Email)
   config/       общие tsconfig, eslint, vitest
-infra/          Bicep: modules/, main.bicep, test.bicepparam, prod.bicepparam
+infra/          compose.yaml, compose.{local,prod}.yaml, caddy/, postgres/, backup/, host/, scripts/, secrets/ (S1.3–S1.4)
 tools/          тест бюджета контекста, служебные скрипты
 docs/           архитектура, соглашения, брифы этапов, ops
 ```
@@ -72,9 +72,9 @@ packages/core/src/<модуль>/
   в той же последовательности.
 - expand/contract: удаление и переименование колонок — минимум в два релиза.
 - Группы ролей (`app_public`, `app_staff`, `app_worker`, `migrator`) и гранты — в миграциях.
-  LOGIN-принципалы (managed identity в Azure, пароли локально) — в bootstrap окружения, не в миграциях.
+  LOGIN-роли с паролями (SCRAM) — в bootstrap окружения (локально и сервисом стека), не в миграциях.
 - RLS: контекст пользователя задаёт только `withUserContext(tx, user)` через `set_config(…, true)` внутри транзакции.
-- Расширения (`pg_trgm`, `unaccent`) включаются миграцией; в Azure они должны быть в allowlist `azure.extensions`.
+- Расширения (`pg_trgm`, `unaccent`) включаются миграцией; они должны быть в образе PostgreSQL (проверяется smoke образа).
 
 ## 5. Доступ и безопасность в коде
 
@@ -83,11 +83,15 @@ packages/core/src/<модуль>/
 - Политики — чистые функции без I/O; тесты покрывают полную матрицу «роль × действие».
 - Входные данные — Zod на границе: actions, route handlers, вебхуки, payload задач.
 - Вебхуки: проверка подлинности (подпись или секрет плюс allowlist IP) до записи в `inbound_webhooks`; 2xx — только после записи.
-- Заголовки: CSP (staff — `frame-ancestors 'none'`, public — из `PUBLIC_FRAME_ANCESTORS`), HSTS, `nosniff`,
-  `Referrer-Policy: strict-origin-when-cross-origin`, минимальная `Permissions-Policy`.
-- Файлы отдаются только через короткоживущие SAS с `Content-Disposition: attachment`.
+- Заголовки приложений: CSP (staff — `frame-ancestors 'none'`, public — из `PUBLIC_FRAME_ANCESTORS`), `nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin` (страницы с токеном в пути — `no-referrer`), минимальная
+  `Permissions-Policy`. HSTS — только Caddy в prod (с S1.3; приложения его не отдают).
+- Файлы отдаёт только route handler staff после `requireApiUser()` и политики: потоком, при статусе сканирования `clean`,
+  с `Content-Disposition: attachment` (`filename*`), `nosniff` и `Content-Security-Policy: default-src 'none'; sandbox`;
+  пути на томах генерирует сервер; приложения пишут только в свой inbox (architecture §12).
 - Логи — структурированный JSON с correlation id; персональные данные — только идентификаторами;
-  тела форм и вебхуков не логируются.
+  тела форм и вебхуков не логируются. Ошибки задач worker — без PII в тексте (он сохраняется в `last_error`);
+  отчёты об ошибках — через `beforeSend`/`beforeBreadcrumb` с `redact-url.ts`.
 - Ошибки: доменные — типизированные (`DomainError` с кодом); неожиданные — в лог с correlation id,
   пользователю — общий текст.
 
@@ -95,7 +99,8 @@ packages/core/src/<модуль>/
 
 - Конфигурация читается одним модулем `platform/config` (Zod); при невалидной конфигурации приложение не стартует.
 - Контракт переменных — в брифе этапа. `.env.example` — в git; `.env`, `.env.*` — в `.gitignore`.
-- В Azure: секреты — ссылки Key Vault в секретах Container Apps; доступ к ресурсам — managed identity (`AZURE_CLIENT_ID`).
+- Секреты — из файлов (`<ИМЯ>_FILE`, файлы-секреты Compose); вне `APP_ENV=local` значение секрета в самой переменной
+  не принимается. Источник истины prod — SOPS (architecture §13, D23).
 
 ## 7. Фоновые задачи
 
@@ -140,8 +145,9 @@ packages/core/src/<модуль>/
 
 - Маленькие ветки и PR по чекпоинтам (`s1.1/<кратко>`); коммиты — на английском, без секретов.
 - CI на PR: install (frozen) → lint → typecheck → unit → бюджет контекста → интеграционные → E2E smoke (с S1.2) →
-  `bicep build` (с S1.3).
-- main → образы → test автоматически; prod — ручное подтверждение environment.
+  проверка compose-файлов, образ PostgreSQL, shellcheck (с S1.3).
+- main → образы в GHCR по digest (с S1.4) → выкатка в prod после ручного подтверждения GitHub Environment `production`;
+  постоянной test-среды нет (D28).
 
 ## 12. Definition of done для чекпоинта
 

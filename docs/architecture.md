@@ -1,9 +1,11 @@
-# Архитектура CRM-системы — черновик v0.1
+# Архитектура CRM-системы — v0.2
 
-> **Статус:** черновик для архитектурного гейта (GPT-6 Astra `xhigh` + Claude Fable 5.1 `xhigh`) — гейт **не проводился**.
-> Подготовлен Claude Opus 5.5 по прямому запросу пользователя, 2026-10-12.
-> Требования: [source/prosjektplan.md](source/prosjektplan.md) (выгрузка из `Prosjektplan CRM-system.docx`).
-> Выполнимость, оценки, расходы: [feasibility.md](feasibility.md).
+> **Статус:** v0.1 (Azure) утверждена пользователем 2026-10-13. **v0.2 (2026-10-13):** по решению пользователя инфраструктура
+> Azure отменена — сначала локальный production-like стек, затем VPS Hostinger с Docker Compose; вход через Entra ID сохраняется.
+> Новые и отменённые решения — §14 (D17–D29); в тот же день уточнены по итогам проработки эксплуатации и согласованности
+> (изоляция восстановления, защита копий, логи без PII, сети и тома, откат выкатки; отклонённые предложения — §14).
+> Независимое ревью архитектуры (Astra + Fable, `xhigh`) по новой платформе не проводилось — гейт S0.1 в [WORKFLOW.md](WORKFLOW.md).
+> Требования: [source/prosjektplan.md](source/prosjektplan.md). Выполнимость, расходы, проверенные факты: [feasibility.md](feasibility.md).
 
 ## 1. Контекст и ограничения
 
@@ -14,8 +16,9 @@
 **Цель.** Заменить разрозненные инструменты («lappeteppet») одной системой: компании и контакты,
 история взаимодействий, формы, мероприятия, заявки, рассылки, бронирование встреч, BankID-подписание, ИИ-помощь.
 
-**Решение пользователя от 2026-10-12:** развёртывание в **Azure**, вход сотрудников через **Microsoft Entra ID**.
-Next.js сохраняется; Supabase и Vercel исключаются.
+**Решения пользователя.** 2026-10-12: Next.js сохраняется, Supabase и Vercel исключаются, вход сотрудников — **Microsoft Entra ID**.
+2026-10-13: инфраструктура **Azure отменена** — сначала локальный production-like стек, затем **VPS Hostinger** с Docker Compose.
+Entra ID остаётся: это часть Microsoft 365 клиента, а не инфраструктура Azure.
 
 **Нефункциональные требования (рабочие допущения):**
 
@@ -24,8 +27,8 @@ Next.js сохраняется; Supabase и Vercel исключаются.
 | Пользователи | 8 сотрудников + единицы внешних членов жюри |
 | Объём данных | до 10–20 тыс. персон/компаний, документы — десятки ГБ |
 | Публичная нагрузка | сотни–тысячи отправок форм в год, пики при открытии регистрации |
-| Доступность | один регион. Локальный сбой: RPO ≤ 15 мин (PITR), RTO ≤ 1 рабочий день. Авария региона: RPO ≤ 1 ч (geo-backup), RTO ≤ 3 рабочих дней (развёртывание Bicep в Norway West). Восстановление проверяется до запуска в prod |
-| Размещение данных | Норвегия (Norway East); ИИ-обработка — в пределах EU/EEA |
+| Доступность | один сервер без резервирования; SLA Hostinger — 99,9 % в месяц. Потеря VPS, ДЦ или аккаунта хостера (в том числе автоматическая приостановка по жалобе): RPO БД ≤ 15 мин (WAL-архив), файлов ≤ 15 мин, RTO ≤ 1 рабочий день от объявления аварии, включая покупку VPS и смену DNS (новый VPS по скриптам + восстановление из внешнего хранилища). Восстановление проверяется до запуска в prod (первый раз — у другого провайдера) и раз в квартал (§13) |
+| Размещение данных | EU/EEA: ДЦ Hostinger в Германии или Франции; резервные копии — у EU-провайдера хранения вне Hostinger. ИИ-обработка — в пределах EU/EEA, провайдер выбирается в S3 (D29) |
 | Публичные страницы | WCAG 2.1 AA (закон: WCAG 2.0 AA для частных, WCAG 2.1 + заявление о доступности для публичных организаций; рабочее место сотрудников и кабинет жюри классифицируются после ответа клиента на вопрос 3 feasibility §7; кроме axe — ручные проверки клавиатуры, фокуса и скринридера) |
 | Язык интерфейса | норвежский bokmål (`nb`, основной) и английский (`en`) во всех интерфейсах; светлая и тёмная тема (решение пользователя 2026-10-13) |
 
@@ -33,14 +36,14 @@ Next.js сохраняется; Supabase и Vercel исключаются.
 
 | В плане | В архитектуре | Причина |
 |---|---|---|
-| Supabase (Postgres, Auth, RLS, Realtime, Storage) | Azure Database for PostgreSQL Flexible Server + Entra ID + Blob Storage | Всё в Azure, данные в Норвегии, аутентификация — у Entra |
-| Vercel | Azure Container Apps (три приложения из одного репозитория) | Требование «деплой в Azure» |
+| Supabase (Postgres, Auth, RLS, Realtime, Storage) | PostgreSQL 17 в Docker + Entra ID + файлы на томах сервера | Один сервер под контролем проекта; аутентификация — у Entra |
+| Vercel | Один VPS Hostinger: Docker Compose, Caddy (TLS) и три приложения из одного репозитория | Решение пользователя 2026-10-13; фиксированная цена; тот же стек локально и в prod |
 | Supabase Auth, своя 2FA | Entra ID (OIDC); MFA/Conditional Access — политика тенанта клиента | 2FA «бесплатно», учётки уже есть в M365 |
 | Database-триггеры / webhooks Supabase | Очередь задач в Postgres (Graphile Worker) + отдельный `worker` | Повторы, идемпотентность, тестируемость |
 | Supabase Realtime | Не нужен (8 пользователей): ревалидация/поллинг | Меньше движущихся частей |
-| Resend / SendGrid | Brevo (компания и хранение данных в EU) за интерфейсом `EmailPort` | Azure Communication Services Email выводится из эксплуатации 30.09.2028, Microsoft не рекомендует новые подключения; Exchange Online не предназначен для массовых рассылок |
+| Resend / SendGrid | Brevo (компания и хранение данных в EU) за интерфейсом `EmailPort` | Массовые рассылки, вебхуки, отписки, EU; Azure Communication Services Email выводится из эксплуатации 30.09.2028; Exchange Online не предназначен для массовых рассылок |
 | Cal.com (≈1 200 кр/мес) | Общая страница Microsoft Bookings (входит в M365 Business Basic/Standard/Premium, E1/E3/E5) + синхронизация через Graph; своё бронирование на Graph — запасной вариант | Entra/Graph уже есть; Cal.com становится лишним звеном и затратой |
-| OpenAI/Anthropic API напрямую | Azure OpenAI, развёртывание Data Zone Standard EU, за интерфейсом `LlmPort` | Данные под DPA Microsoft, обработка в EU Data Boundary; у Claude в Foundry нет обработки только в EU |
+| OpenAI/Anthropic API напрямую | Провайдер с обработкой в EU/EEA за интерфейсом `LlmPort`; выбор — в S3 (D29) | Azure OpenAI отпал вместе с Azure; варианты — [feasibility.md](feasibility.md) §3.3 |
 | Signicat / Scrive | Провайдер BankID-подписания за интерфейсом `SigningPort`; выбор по предложениям (Signicat, Scrive, Idura, Posten Signering) | BankID доступен только через провайдеров; цены и модели интеграции у них сильно различаются |
 | Brreg API | Без изменений | Открытый API |
 | Cursor/Lovable + Claude 3.5 Sonnet / GPT-4o | Claude Code по workflow проекта ([WORKFLOW.md](WORKFLOW.md)) | Модели устарели; Lovable завязан на Supabase |
@@ -53,109 +56,107 @@ Next.js сохраняется; Supabase и Vercel исключаются.
 - **`public`** — Next.js: анонимный «приёмный» слой — формы, регистрация, опросы, бронирование, отписка, вебхуки.
   Встраивается в Squarespace. Минимальные права в БД, нет учётных данных интеграций.
 - **`worker`** — Node.js: все побочные эффекты и интеграции (почта, Graph, подписание, ИИ, синхронизация Brreg,
-  сроки хранения). Без входящего трафика.
+  сканирование файлов, сроки хранения). Без входящего трафика.
 
 Обоснование:
 
 1. 8 пользователей и небольшая команда — микросервисы не окупаются; монолит проще тестировать и сопровождать.
-2. Разделение `public`/`staff` — дешёвая граница безопасности (≈ одна дополнительная минимальная реплика):
+2. Разделение `public`/`staff` — дешёвая граница безопасности (один дополнительный контейнер, ≈ 0,5–0,75 ГБ RAM):
    анонимный трафик обслуживает приложение, которое может только читать опубликованное и записывать входящие данные.
 3. Внешние вызовы с побочными эффектами — только из `worker` через очередь: повторы с backoff,
    идемпотентность, все секреты интеграций в одном процессе.
 
-## 4. Схема контейнеров
+## 4. Схема развёртывания
 
 ```mermaid
 flowchart LR
-  subgraph USERS["Пользователи"]
-    STAFF["Сотрудники (8)<br/>Entra ID + MFA"]
-    JURY["Жюри (внешние)<br/>Entra B2B guest"]
-    PUB["Публика: заявители,<br/>участники, партнёры"]
+  subgraph VPS["VPS Hostinger · EU (DE/FR) · Docker Compose"]
+    CADDY["caddy<br/>TLS (ACME), :80/:443"]
+    STAFFAPP["staff<br/>Next.js"]
+    PUBAPP["public<br/>Next.js"]
+    WORKER["worker<br/>Node + Graphile Worker"]
+    PG[("postgres 17<br/>+ pgBackRest")]
+    AV["clamav<br/>clamd"]
+    VOL[("тома<br/>inbox-public, inbox-staff,<br/>quarantine, files")]
+    BK["backup<br/>restic (таймер хоста)"]
   end
-  SQS["Сайт на Squarespace"]
-
-  subgraph AZ["Azure · Norway East"]
-    subgraph CAE["Container Apps Environment (VNet)"]
-      STAFFAPP["ca-staff<br/>Next.js"]
-      PUBAPP["ca-public<br/>Next.js"]
-      WORKER["ca-worker<br/>Node + Graphile Worker"]
-    end
-    PG[("PostgreSQL<br/>Flexible Server")]
-    BLOB[("Blob Storage")]
-    KV["Key Vault"]
-    AOAI["Azure OpenAI<br/>Data Zone EU"]
-    MON["Application Insights"]
-  end
-
-  ENTRA["Microsoft Entra ID"]
-  GRAPH["Microsoft Graph<br/>Bookings / календари"]
-  BRREG["Brreg API"]
-  SIGN["Провайдер подписания<br/>BankID"]
-  ESP["Brevo (EU)<br/>e-mail"]
-
-  STAFF --> STAFFAPP
-  JURY --> STAFFAPP
-  PUB --> SQS
-  SQS -- "iframe / ссылка" --> PUBAPP
-  PUB --> PUBAPP
-  STAFFAPP -. "OIDC" .-> ENTRA
-  STAFFAPP --> PG
-  PUBAPP --> PG
-  WORKER --> PG
-  STAFFAPP -- "SAS на скачивание" --> BLOB
-  PUBAPP -- "загрузки в карантин" --> BLOB
-  WORKER --> BLOB
-  WORKER --> ESP
-  ESP -- "вебхук статусов" --> PUBAPP
-  WORKER --> AOAI
-  WORKER --> GRAPH
-  WORKER --> SIGN
-  SIGN -- "вебхук" --> PUBAPP
-  STAFFAPP --> BRREG
-  PUBAPP --> BRREG
-  WORKER --> BRREG
-  WORKER --> KV
-  CAE -. "телеметрия" .-> MON
+  USERS["Сотрудники (8): Entra ID + MFA<br/>Жюри: Entra B2B guest"] --> CADDY
+  PUB["Публика: заявители,<br/>участники, партнёры"] --> SQS["Сайт на Squarespace"]
+  SQS -- "iframe / ссылка" --> CADDY
+  PUB --> CADDY
+  CADDY -- "crm." --> STAFFAPP
+  CADDY -- "skjema." --> PUBAPP
+  STAFFAPP & WORKER -. "OIDC / client credentials" .-> ENTRA["Microsoft Entra ID"]
+  STAFFAPP & PUBAPP & WORKER --> PG
+  PUBAPP -- "запись во входящий том" --> VOL
+  STAFFAPP -- "выдача после проверки прав" --> VOL
+  WORKER --> VOL
+  WORKER -- "INSTREAM" --> AV
+  WORKER --> ESP["Brevo (EU)<br/>e-mail"] & GRAPH["Microsoft Graph<br/>Bookings / календари"] & SIGN["Провайдер подписания<br/>BankID"]
+  STAFFAPP & PUBAPP & WORKER --> BRREG["Brreg API"]
+  ESP & SIGN -- "вебхуки → public" --> CADDY
+  PG -- "WAL-архив, копии" --> S3[("EU S3-хранилища копий<br/>A: pgBackRest, restic · B: pg_dump")]
+  BK -- "файлы, pg_dump" --> S3
+  MON["Мониторинг вне VPS<br/>Uptime Kuma, GlitchTip, Healthchecks"] -. "HTTPS-проверки" .-> CADDY
+  WORKER -. "ошибки" .-> MON
 ```
 
-## 5. Ресурсы Azure
+## 5. Платформа: VPS и Docker Compose
 
-Prod и test — одинаковая топология (test — минимальные SKU), отдельные resource groups, всё описано в Bicep.
+Отдельный VPS Hostinger только под CRM: копия Hostinger восстанавливает машину целиком, а соседние приложения расширяют
+поверхность атаки на персональные данные. План **KVM 4** (4 vCPU, 16 ГБ RAM, 200 ГБ NVMe): ClamAV при перезагрузке сигнатур
+берёт до 4 ГБ, PostgreSQL — 2,5–3 ГБ; KVM 2 (8 ГБ) — только с ограничениями (feasibility §3.2). ДЦ в Германии (предпочтительно)
+или Франции, не в UK; Ubuntu 24.04 LTS, Docker Engine + Compose. Те же compose-файлы описывают локальный стек и prod (§13).
 
-| Ресурс | Конфигурация (prod) | Назначение |
-|---|---|---|
-| Container Apps Environment | Workload profiles, только профиль Consumption, свой VNet. Не включать private endpoints и planned maintenance (иначе тарифицируется Dedicated Plan Management) | Среда для трёх приложений и job миграций |
-| `ca-staff` | 0.5 vCPU / 1 GiB, min 1 реплика, домен `crm.<домен>` | Рабочее место |
-| `ca-public` | 0.25–0.5 vCPU, min 1 реплика (без «холодного старта» во фрейме), домен `skjema.<домен>` | Публичные страницы и вебхуки |
-| `ca-worker` | 0.25 vCPU / 0.5 GiB, min 1 реплика, без ingress | Очередь задач и интеграции |
-| `job-migrate` | Container Apps Job, запуск из CI перед выкаткой | Миграции схемы БД |
-| PostgreSQL Flexible Server | PostgreSQL 17+, Burstable B1ms (рост до B2s), вход через Entra (managed identity), PITR 14–35 дней. **Только при создании:** private access в VNet и geo-redundant backup (копия в Norway West — регион с ограниченным доступом, запросить заранее) | Основная БД, очередь задач |
-| Storage Account | StorageV2, GRS (копия в Norway West); публичная конечная точка включена для SAS и загрузок, но `allowBlobPublicAccess: false`, `allowSharedKeyAccess: false`, только HTTPS; доступ — Entra RBAC на уровне контейнеров (`id-public` — только запись в `quarantine`), браузеру — user-delegation SAS; soft delete + versioning; контейнеры `quarantine`, `files`, `signed`, `exports` (lifecycle 7 дней) | Вложения, подписанные PDF, выгрузки |
-| Key Vault | Публичная конечная точка + RBAC (Container Apps не входит в доверенные сервисы); доступ `id-public` ограничен отдельными секретами | Секреты сторонних сервисов (подписание, e-mail, капча, вебхуки) |
-| Azure OpenAI (Foundry) | Развёртывание Data Zone Standard EU (актуальные GPT-модели); региональное Norway East предлагает только устаревший gpt-4o | ИИ-подсказки |
-| Application Insights + Log Analytics | OpenTelemetry, хранение 30–90 дней, алерты | Наблюдаемость |
-| Container Registry | Basic | Образы |
-| Managed identities | `id-staff`, `id-public`, `id-worker`, `id-migrate` | Доступ к ресурсам без секретов |
-| Defender for Storage | Сканирование загрузок при поступлении — обязательно с этапа форм (S2) | Файлы недоступны сотрудникам до результата «чисто» |
-| Опционально | Front Door Standard + WAF | Защита публичного слоя |
+| Сервис | Образ | Сети | Тома | RAM | Назначение |
+|---|---|---|---|---|---|
+| `caddy` | `caddy:2.11.x` (≥ 2.11.7), не root | `edge_staff`, `edge_public` | `caddy-data`, `caddy-config` | 256 МБ | TLS (ACME, HTTP/3), обратный прокси по статическому Caddyfile; единственный с опубликованными портами 80/443; HSTS и фильтр access-лога |
+| `staff` | GHCR `crm-staff` | `edge_staff`, `db` | `files` (ro), `inbox-staff` | 1 ГБ | Рабочее место, `crm.<домен>` |
+| `public` | GHCR `crm-public` | `edge_public`, `db` | `inbox-public` | 768 МБ | Формы и вебхуки, `skjema.<домен>` |
+| `worker` | GHCR `crm-worker` | `db`, `scan`, `egress` | `files`, `quarantine`, `inbox-*` | 1 ГБ | Очередь, интеграции, перенос и сканирование файлов |
+| `migrate` | образ `worker` (профиль `ops`) | `db` | — | 512 МБ | При выкатке: только миграции под `migrator`, только свой секрет |
+| `bootstrap` | образ `worker` (профиль `ops`), uid 999 | `db` | `pg-socket` | 512 МБ | Первый запуск и ротация: LOGIN-роли, пароли (сверка SCRAM), миграции, членство в группах; суперпользователь — peer через сокет |
+| `postgres` | свой: Debian-образ `postgres` + pgBackRest из PGDG | `db`, `egress` | `pg-data`, `pg-spool`, `pg-socket` | 3 ГБ | БД и очередь; WAL-архив во внешнее хранилище; порт 5432 не публикуется |
+| `clamav` | `clamav/clamav:1.4.x_base` (LTS) | `scan`, `egress` | `clamav-db` | 4 ГБ | clamd (INSTREAM) только на адресе в `scan`; freshclam не чаще раза в час; файлы сверх лимитов и зашифрованные — не «чисто» |
+| `backup` | restic (профиль `ops`) | `egress` | `files`, `quarantine`, `inbox-*` (ro), `restic-cache` | 512 МБ | Запуск таймером хоста: копии файлов, ночного `pg_dump` и выпусков (§13) |
 
-Внешние сервисы вне Azure: Brevo (e-mail; поддомен отправки, например `post.<домен>`, с SPF/DKIM/DMARC),
-провайдер BankID-подписания, сервис капчи. Microsoft 365 клиента: Entra ID, Bookings, календари Outlook.
+Образы — по digest, собираются только в CI; у staff, public, worker — разные uid; `restart: unless-stopped` у постоянных
+сервисов. Сети (подсети `ipam` фиксированы): `edge_staff` и `edge_public` — Caddy и одно веб-приложение (выход к Entra,
+Brreg, капче); `db` — `internal: true` (приложения ↔ PostgreSQL); `scan` — `internal: true` (worker ↔ clamd); `egress` —
+только исходящие (Microsoft Graph, провайдеры, хранилища копий, freshclam). public не видит ни staff, ни clamd. Порты
+публикует только `caddy`; `pg_hba` пускает роли приложений только из CIDR `db` (SCRAM-SHA-256), суперпользователя — только
+через сокет (peer). Внешние записи: public и staff пишут только в свой inbox; в `quarantine` и `files` пишет только worker.
+В prod входящие тома и `quarantine` лежат на файловых системах с жёстким размером: анонимные загрузки не могут заполнить
+диск PostgreSQL ([ops/vps-platform.md](ops/vps-platform.md) §1).
+
+**Хост** (подробно — [ops/vps-platform.md](ops/vps-platform.md) §1): периметр — firewall Hostinger до VM (80/tcp, 443/tcp+udp)
+и nftables на хосте (SSH только с интерфейса Tailscale, `DOCKER-USER` — только 80/443 к Caddy; опубликованные порты Docker
+обходят ufw); SSH только по ключам, CI — отдельный пользователь с принудительной командой; автоматические обновления
+безопасности; контейнеры не от root, `cap_drop: ALL`, `no-new-privileges`, без `docker.sock`; стек останавливается штатно
+при перезагрузке (`crm-stack.service`). hPanel с 2FA, владелец — клиент; доступ к hPanel или API Hostinger равен доступу
+к данным (режим восстановления монтирует диск), API-токенов по умолчанию нет. Подготовка хоста — скрипты `infra/host/`,
+повторяемые на чистом Ubuntu 24.04 любого провайдера.
+
+**Внешние сервисы:** Microsoft 365 клиента (Entra ID, Graph, Bookings, календари Outlook); Brevo (поддомен отправки, например
+`post.<домен>`, с SPF/DKIM/DMARC); провайдер BankID-подписания; Friendly Captcha; Brreg; EU-хранилища копий у других провайдеров
+(D22); мониторинг вне VPS и Healthchecks.io (D26); GitHub и GHCR (код, CI, образы); доступ администраторов и CI — Tailscale
+или EU-альтернатива (вопрос 20 feasibility §7); ИИ-провайдер — S3 (D29).
 
 ## 6. Идентификация и доступ
 
 ### 6.1 Вход сотрудников и жюри
 
-- Одна регистрация приложения в тенанте клиента (single-tenant), OIDC Authorization Code + PKCE,
-  библиотека Better Auth с провайдером Microsoft (`tenantId` клиента) — ADR D3 (§14).
+- Регистрация `crm-staff` (single-tenant), OIDC Authorization Code + PKCE, Better Auth с провайдером Microsoft — D3; приложение
+  аутентифицируется в Entra сертификатом, а не секретом (§6.4).
 - В Enterprise Application включено **«Assignment required»**: войти могут только назначенные пользователи.
   Роли назначаются пользователям напрямую (назначение через группы требует Entra ID P1).
 - MFA и правила входа задаются политикой тенанта (Security defaults или Conditional Access) — не кодом приложения.
-- Внешние члены жюри — **B2B-гости** тенанта: вход одноразовым кодом на e-mail, без Microsoft-аккаунта;
-  первые 50 000 MAU в месяц бесплатны (тенант должен быть привязан к подписке Azure).
+- Внешние члены жюри — **B2B-гости** тенанта: вход одноразовым кодом на e-mail, без Microsoft-аккаунта; первые 50 000 MAU
+  в месяц бесплатны. Для биллинга MAU Microsoft требует привязать тенант к подписке Azure — только для оплаты, без ресурсов;
+  SMS-MFA гостей платная (feasibility §7, вопрос 16).
 - Сессия: cookie `HttpOnly; Secure; SameSite=Lax`, хранение в БД, абсолютный срок 8 ч без продления. `active` и роли
   читаются из БД на каждом запросе; роли обновляются при входе и задачей `roles.sync` каждые 15 мин
-  (`Application.Read.All` у `id-worker`) — снятие роли действует не позже чем через 15 мин; отзыв сессий
+  (`Application.Read.All` у регистрации `crm-worker`) — снятие роли действует не позже чем через 15 мин; отзыв сессий
   администратором — немедленно. Детали и тесты — [S1-contracts.md](stages/S1-contracts.md) §4.
 - Фактическая политика MFA клиента (Conditional Access для приложения или Security defaults) подтверждается
   в чек-листе ИТ до запуска; Security defaults запрашивает MFA не на каждом входе — это риск, который клиент принимает явно.
@@ -177,21 +178,37 @@ Prod и test — одинаковая топология (test — минима�
 
 | Роль БД | Приложение | Права |
 |---|---|---|
-| `app_public` | `ca-public` | SELECT опубликованных форм, мероприятий, слотов; INSERT `submissions`, `inbound_webhooks`; EXECUTE только `queue.enqueue_public()` (белый список задач) |
-| `app_staff` | `ca-staff` | CRUD доменных таблиц, кроме append-only; `audit_log` — SELECT и INSERT; EXECUTE `queue.enqueue_staff()` |
-| `app_worker` | `ca-worker` | Как `app_staff` + схема очереди задач |
-| `migrator` | `job-migrate` | DDL |
+| `app_public` | `public` | SELECT опубликованных форм, мероприятий, слотов; INSERT `submissions`, `inbound_webhooks`; EXECUTE только `queue.enqueue_public()` (белый список задач) |
+| `app_staff` | `staff` | CRUD доменных таблиц, кроме append-only; `audit_log` — SELECT и INSERT; EXECUTE `queue.enqueue_staff()` |
+| `app_worker` | `worker` | Как `app_staff` + схема очереди задач |
+| `migrator` | `migrate` | DDL |
 
-### 6.4 Сервисные идентичности
+Групповые роли — без LOGIN. Приложения входят LOGIN-ролями `crm_staff`, `crm_public`, `crm_worker`, `crm_migrate` с паролями
+(SCRAM-SHA-256) из файлов-секретов (§13), как локально; Entra-аутентификации в БД нет (D18). Роли и пароли создаёт
+одноразовый сервис `bootstrap` (суперпользователь — peer через сокет, пароль сверяется с SCRAM-верификатором и меняется
+только при расхождении); при выкатке `migrate` получает только свой секрет и суперпользователем не подключается
+([S1.3-local-prod.md](stages/S1.3-local-prod.md), шаг 4).
 
-- Managed identity для PostgreSQL, Blob, Key Vault, Azure OpenAI и Microsoft Graph — без паролей и ключей в коде/переменных.
-- Права Graph получает только `id-worker` (назначение app roles managed identity выполняет администратор клиента):
+### 6.4 Учётные данные сервисов
+
+Managed identities есть только на вычислительных ресурсах Azure, а федерации рабочих нагрузок нужен OIDC-издатель, которого
+на VPS нет. Поэтому (D24):
+
+- Две регистрации: `crm-staff` — вход (app roles, «Assignment required», делегированные `openid`/`profile`/`email`) и
+  `crm-worker` — только app-only Graph. Интернет-доступный `staff` не держит прав приложения Graph.
+- Учётные данные — сертификаты (`private_key_jwt`: JWT PS256, заголовок `x5t#S256`, `iss` = `sub` = client id, `aud` — token
+  endpoint, `jti`, срок ≤ 10 мин) со своим подписантом на `jose` для Better Auth (`clientAssertion`) и client credentials worker'а;
+  встроенный подписант Better Auth (только `kid`) не подходит. Mock OIDC проверяет `private_key_jwt`; client secret — только mock.
+- Ключи RSA ≥ 3072 бит создаются на сервере и хранятся в SOPS и эскроу (восстановление на новом VPS без ИТ клиента);
+  `staff` и `worker` получают только свой; prod и живые проверки — разные регистрации.
+  Ротация не реже раза в 180 дней с перекрытием; сроки обеих регистраций проверяет задача `entra.credentials.check`.
+- Права Graph — только у `crm-worker` (admin consent на application-права — Privileged Role Administrator или Global Administrator):
   - всегда — `Application.Read.All` (задача `roles.sync`);
   - вариант A — `BookingsAppointment.ReadWrite.All` (чтение/создание бронирований Bookings);
   - вариант B — `Calendars.ReadBasic` (free/busy) и `Calendars.ReadWrite` (события), ограниченные ящиками
     консультантов через Exchange Online **RBAC for Applications** (management scope). Тенант-широкое согласие на те же
     права не выдавать — иначе ограничение не действует; изменения применяются 30 мин – 2 ч.
-- Секреты сторонних сервисов — только в Key Vault; `ca-public` получает лишь секреты капчи и проверки вебхуков.
+- Секреты сторонних сервисов — файлы-секреты Compose (§13); `public` получает лишь секреты капчи и проверки вебхуков.
 
 ### 6.5 Публичные точки входа
 
@@ -200,7 +217,7 @@ Prod и test — одинаковая топология (test — минима�
 CSP `frame-ancestors` только для доменов сайта клиента и редактора Squarespace (`https://<site>.squarespace.com`), подписанные HMAC-токены с истечением для ссылок
 из писем (опрос, отмена бронирования, отписка).
 
-Внутри iframe на Squarespace cookie домена `skjema.<домен>` браузеры блокируют как сторонние, поэтому `ca-public`
+Внутри iframe на Squarespace cookie домена `skjema.<домен>` браузеры блокируют как сторонние, поэтому `public`
 не зависит от cookie: без cookie-сессий и cookie-CSRF; защита — проверка Origin, капча, одноразовые токены форм.
 Маршруты staff без входа и разрешённые исходящие вызовы вне worker — [S1-contracts.md](stages/S1-contracts.md) §5.
 
@@ -220,12 +237,12 @@ CSP `frame-ancestors` только для доменов сайта клиент
 | `ai` | подсказки: резюме, извлечение, классификация, заметки → задачи | `ai_suggestions` | `llm` |
 | `privacy` | журнал согласий, сроки хранения, экспорт данных субъекта, анонимизация | `consents`, `retention_rules`, `erasure_log`, `privacy_requests` | хуки export/erase всех модулей |
 | `audit` | журнал безопасности | `audit_log` | — |
-| `platform` | очередь задач, файлы (Blob, карантин, SAS), входящие вебхуки, внешние операции и их сверка (хуки reconcile от модулей), конфигурация, телеметрия, i18n | схема Graphile Worker, `queue.enqueue_log`, `documents`, `inbound_webhooks`, `outbound_operations` | — |
+| `platform` | очередь задач, файлы (тома `inbox-*`/`quarantine`/`files`, сканирование, выдача через приложение), служебный статус (`ops_status`), входящие вебхуки, внешние операции и их сверка (хуки reconcile от модулей), конфигурация, телеметрия, i18n | схема Graphile Worker, `queue.enqueue_log`, `documents`, `ops_status`, `inbound_webhooks`, `outbound_operations` | `storage`, `scanner` |
 
 Правила границ:
 
 - Модуль пишет только в свои таблицы; чужие данные — через сервисные функции модуля или доменные события.
-- Интеграции — порты с адаптерами (`brreg`, `graph`, `email`, `signing`, `llm`, `storage`) и fake-реализациями для тестов.
+- Интеграции — порты с адаптерами (`brreg`, `graph`, `email`, `signing`, `llm`, `storage`, `scanner`) и fake-реализациями для тестов.
 - Каждое доменное событие, видимое пользователю, попадает в `activities` (единая лента на карточках компании, персоны, заявки).
 - Зависимости между модулями проверяются линтером (eslint boundaries) — циклы запрещены.
 
@@ -239,11 +256,12 @@ apps/
 packages/
   core/src/<модуль>/  schema.ts, service.ts, policy.ts, events.ts, jobs.ts — по модулю
   db/               клиент Drizzle, роли, миграции (SQL)
-  integrations/     порты + адаптеры + fakes: brreg, graph, email (Brevo, Exchange), signing, llm, storage
+  integrations/     порты + адаптеры + fakes: brreg, graph, email (Brevo, Exchange), signing, llm, storage, scanner
   ui/               компоненты shadcn/ui, общий рендер форм
   emails/           layout писем на React Email
   config/           общие tsconfig, eslint, vitest
-infra/              Bicep (Azure Verified Modules), параметры test/prod
+infra/              compose.yaml, compose.{local,prod}.yaml, Caddyfile, образ PostgreSQL + pgBackRest, host/ (подготовка VPS),
+                    scripts/ (выкатка, копии, восстановление), secrets/prod.sops.yaml (зашифровано)
 tools/              тест бюджета контекста, служебные скрипты
 docs/               архитектура, выполнимость, соглашения, брифы этапов, AI_CONTEXT_MAP
 ```
@@ -294,6 +312,7 @@ erDiagram
   вступает в силу только после подтверждения по ссылке из письма (double opt-in).
 - Заявки: `case_no` вида `S-2026-0042` (последовательность по году), `version` для оптимистичной блокировки (канбан).
 - Формы: `form_versions` неизменяемы после публикации; `submissions` хранят исходный JSON и снимок согласий.
+- `documents`: путь на томе, SHA-256, размер, тип, статус сканирования (`pending → clean | infected | failed`).
 - `ai_suggestions`: модель, версия промпта, хэш входа, результат, статус `proposed → accepted/rejected`, кто решил.
 - Персональные поля помечены в схеме — по этим меткам строятся экспорт данных субъекта и анонимизация.
 - Идентификаторы UUIDv7; `created_at`/`updated_at` во всех таблицах.
@@ -306,15 +325,16 @@ erDiagram
 sequenceDiagram
   autonumber
   participant U as Заявитель (iframe на Squarespace)
-  participant P as ca-public
+  participant P as public
   participant DB as PostgreSQL
-  participant W as ca-worker
+  participant W as worker
   participant E as Brevo (e-mail)
   U->>P: POST формы (поля, капча, файлы)
-  P->>P: капча, Zod-валидация, лимиты, файлы → Blob quarantine
+  P->>P: капча, Zod-валидация, лимиты, файлы → том inbox-public
   P->>DB: BEGIN · INSERT submission · queue.enqueue_public('submission.process') · COMMIT
   P-->>U: «Takk! Kvittering kjem på e-post»
   W->>DB: сопоставить персону (email) и компанию (orgnr) без перезаписи, заявка + номер дела
+  W->>W: files.scan: inbox → quarantine → clamd → «чисто» → том files
   W->>DB: activity «Søknad motteken»
   W->>E: квитанция с номером дела (шаблон)
   W->>DB: поставить 'ai.summarize', если включено для конкурса
@@ -340,8 +360,8 @@ sequenceDiagram
 1. Шаблон = общий нейтральный светлый layout (React Email, цвета из hex-токенов дизайн-системы, без фирменного стиля) + текст из БД, редактируемый сотрудниками,
    с белым списком полей слияния (`{{fornamn}}`, `{{saksnummer}}` …); предпросмотр и тестовая отправка.
 2. Отправка ставится в очередь; `worker` проверяет подавления и согласия, отправляет через `EmailPort`
-   (адаптер Brevo), сохраняет `messages` с id провайдера и тегами для сопоставления событий.
-3. Статусы: вебхук Brevo → `ca-public` → `inbound_webhooks` → `worker` → `message_events`. Подлинность — секрет
+   (адаптер Brevo, HTTPS API), сохраняет `messages` с id провайдера и тегами для сопоставления событий.
+3. Статусы: вебхук Brevo → `public` → `inbound_webhooks` → `worker` → `message_events`. Подлинность — секрет
    в заголовке/basic auth, который поддерживает Brevo (подписи у Brevo нет), плюс белый список IP Brevo, если он
    опубликован; поле `id` в payload — это id вебхука, поэтому дедупликация — по хэшу (`message-id`, `event`,
    `ts_event`). Повтор и разные события с одним `id` покрыты тестами.
@@ -375,8 +395,8 @@ ADR D6:
 1. Консультант на карточке компании загружает PDF договора (генерация из шаблона — следующий этап) и указывает подписантов.
 2. `worker` создаёт заказ у провайдера через `SigningPort`; провайдер рассылает ссылки (или CRM отправляет свою).
 3. Статус: вебхук провайдера → `public` (проверка подписи) → `inbound_webhooks` → задача; либо опрос статуса
-   (у Posten Signering вебхуков нет). `worker` скачивает подписанный PDF (PAdES) → контейнер `signed` (immutability)
-   + SHA-256 → статус и запись в ленте.
+   (у Posten Signering вебхуков нет). `worker` скачивает подписанный PDF (PAdES) → `signed/` на томе `files`
+   (только создание нового файла, без перезаписи) + SHA-256 в БД → статус и запись в ленте.
 4. Опрос статуса работает и как резерв на случай потерянного вебхука. Провайдер выбирается по коммерческим
    предложениям (см. [feasibility.md](feasibility.md), п. 4); адаптер изолирует выбор от доменной логики.
 
@@ -389,14 +409,15 @@ ADR D6:
 
 ### 10.8 ИИ-подсказки
 
-Только поддержка решений. `worker` вызывает модель со structured output (JSON Schema): резюме бизнес-идеи,
+Только поддержка решений. `worker` вызывает модель через `LlmPort` со structured output (JSON Schema): резюме бизнес-идеи,
 ключевые цифры, предложение отрасли; «заметки → задачи». Результат — `ai_suggestions` со статусом `proposed`;
 сотрудник принимает/правит/отклоняет. В модель передаются только нужные поля; документы — извлечённым текстом.
-Решения по заявкам ИИ не принимает и не выставляет оценки.
+Решения по заявкам ИИ не принимает и не выставляет оценки. Провайдер — открытый вопрос S3 (D29): обработка в EU/EEA,
+условия хранения промптов и DPA — критерии выбора; до решения работает fake-адаптер.
 
 ### 10.9 Сроки хранения и права субъектов
 
-**Сроки хранения** задаёт клиент по категориям в `retention_rules`; ночная задача `retention.enforce` удаляет
+**Сроки хранения** задаёт клиент по категориям в `retention_rules`; ночная задача `privacy.retention` удаляет
 или анонимизирует. Категории обязаны покрывать все копии данных:
 
 | Хранилище | Что происходит при сроке или запросе на удаление |
@@ -406,13 +427,16 @@ ADR D6:
 | `inbound_webhooks` (сырые payload) | Удаление через 30 дней после обработки |
 | `messages`, `message_events` | Адреса и тексты обезличиваются; статистика остаётся |
 | `ai_suggestions` | Удаляются вместе с исходной заявкой или по запросу |
-| Blob: `files`, `quarantine`, `exports` | Удаление всех версий объекта (versioning учитывается); `exports` — lifecycle 7 дней |
-| Blob: `signed` (подписанные договоры) | Исключение: хранятся по юридическому основанию (доказательство договора) до истечения срока; неизменяемость — version-level со сроком хранения, без блокировки (lock) до утверждения сроков юристом клиента |
+| Тома: `inbox-*`, `quarantine`, `files`, `exports` | Удаление файла и строки `documents`; заражённые и `failed` файлы карантина — по своей категории; `exports` — через 7 дней (`privacy.retention`) |
+| `signed/` (подписанные договоры) | Исключение: хранятся по юридическому основанию (доказательство договора) до истечения срока; неизменяемость — без перезаписи и SHA-256 в БД, без блокировки на уровне хранилища до утверждения сроков юристом клиента |
 | Заявки и решения, если клиент — публичная организация | Возможна обязанность архивирования (arkivlova) — legal hold вместо удаления; решается до S3 |
 | `audit_log` | Только идентификаторы сотрудников; удаление через 24 мес. функцией `audit.purge_before` |
 | Brevo | Удаление контакта через API; журналы провайдера истекают по его сроку — отражено в ROPA |
-| Azure OpenAI | Модель данные не хранит; мониторинг злоупотреблений хранит промпты до 30 дней — ROPA и запрос на изменённый мониторинг |
-| Резервные копии | Истекают в окне PITR; после любого восстановления удаления из `erasure_log` применяются повторно |
+| ИИ-провайдер (S3) | Хранение промптов провайдером (мониторинг злоупотреблений, ZDR) — критерий выбора; отражается в ROPA |
+| Резервные копии (pgBackRest, restic, `pg_dump`) | Истекают по ретенции инструментов (≤ 35 дней) плюс 14 дней некактуальных версий в хранилище — фактически до ≈ 60 дней (§13; эта цифра — в ROPA и политике конфиденциальности); после любого восстановления удаления из журнала удалений (хранится вне БД, бэклог 11) применяются повторно |
+| Копии VM Hostinger | Выключены, пока Hostinger письменно не подтвердит место и срок хранения (§13) |
+| Очередь задач | Окончательно упавшие задачи (текст ошибки) — удаление через 14 дней |
+| Логи (journald, access-логи Caddy с маскированным IP) | 30 дней |
 
 **Пути записи в append-only таблицы** — только SECURITY DEFINER функции: `audit.purge_before` (срок `audit_log`)
 и `privacy.anonymize_person(id)` (SECURITY DEFINER,
@@ -441,7 +465,7 @@ ADR D6:
 | `email.send` | отправка/рассылка | backoff, проверка подавлений, лимиты провайдера |
 | `email.events.ingest` | вебхук Brevo (`inbound_webhooks`) | дедуп по хэшу (`message-id`, `event`, `ts_event`) |
 | `outbound.reconcile` | cron 15 мин | сверка операций `uncertain` с провайдером (§10.10) |
-| `files.scan.result` | cron 1 мин: worker читает index tag результата сканирования у объектов `quarantine` (у worker нет ingress) | перенос в `files` только при «чисто» |
+| `files.scan` | файл во входящем томе (из `submission.process` или загрузки сотрудником) + cron 5 мин для незавершённых | worker переносит файл в `quarantine`, проверяет тип по magic bytes и возраст сигнатур, передаёт в clamd (INSTREAM) с подсчётом SHA-256; перенос в `files` только при «чисто» для того же SHA-256; сверх лимитов, зашифрован, макросы → `failed`; ошибка или недоступность — повтор, файл остаётся в карантине |
 | `event.evaluation.dispatch` | `end_at` + задержка | `job_key` на мероприятие (перепланирование при изменении времени) |
 | `registration.waitlist.promote` | отмена регистрации | под блокировкой мероприятия |
 | `booking.slots.refresh` / `booking.create` | cron 5 мин / запрос | только вариант B |
@@ -450,62 +474,121 @@ ADR D6:
 | `brreg.sync` | cron ночью | лента обновлений Enhetsregisteret |
 | `ai.summarize`, `ai.notes_to_tasks` | событие / кнопка | лимит параллелизма, бюджет токенов |
 | `roles.sync` | cron 15 мин | отзыв сессий при снятии роли в Entra |
-| `retention.enforce` | cron ночью | отчёт в `audit_log` |
+| `entra.credentials.check` | cron ежедневно | сроки сертификатов `crm-staff` и `crm-worker`; уведомления Admin за 30/14/7 дней |
+| `privacy.retention` | cron ночью | отчёт в `audit_log`; карантин, `exports`, упавшие задачи очереди |
+| `platform.heartbeat` | cron 1 мин | `ops_status.worker_heartbeat` — признак живого worker для `checks.sh` и замер RPO в тесте восстановления |
 
 ## 12. Безопасность и GDPR
 
-- **Размещение:** данные CRM — Norway East; ИИ-обработка — Azure OpenAI Data Zone EU; субпроцессоры: Microsoft
-  (Azure, M365), Brevo (EU), провайдер подписания (EEA), Friendly Captcha (EU). Перечень — в ROPA и политике конфиденциальности.
-- **Шифрование:** at rest — по умолчанию в Azure; in transit — TLS 1.2+, HSTS.
+- **Размещение и обработчики (D27):** данные CRM — на VPS Hostinger в ДЦ EU (Германия или Франция), резервные копии — у EU-провайдеров
+  хранения вне Hostinger, зашифрованные до отправки. DPA Hostinger ([DPA](https://www.hostinger.com/legal/dpa), редакция
+  2026-09-29, проверено 2026-10-13) приложен к ToS и принимается электронно; сторона договора — Hostinger International Ltd
+  (Кипр), Hostinger UK Ltd или Hostinger Global S.à r.l. (уточнить для аккаунта клиента), импортёр по SCC 2021/914 (модули 2
+  и 3) — Hostinger International Ltd; уведомление об инциденте «без неоправданной задержки» (без срока в часах), удаление данных
+  через 30 дней после расторжения; о новом субпроцессоре — право расторгнуть в течение 10 дней после уведомления (нужен
+  ответственный за эти уведомления). Обязательства о месте обработки в DPA нет — место фиксируется выбором ДЦ; где хранятся
+  копии VM, документация не говорит — до письменного ответа они выключены (§13). Субпроцессоры по приложению 3: Amazon Web
+  Services EMEA, Google Cloud EMEA, Cloudflare Inc., MailChannels, Proofpoint Inc., Anthropic Ireland, spectra tech UAB,
+  Vonage B.V. — какие касаются VPS, уточнить письменно. Прочие обработчики и передачи: Microsoft (M365), Brevo (EU), провайдер
+  подписания (EEA), Friendly Captcha (EU), провайдеры хранилищ копий и монитор-VPS, Healthchecks.io (SIA, Латвия), GitHub
+  (США: код, логи CI, образы), Tailscale (Канада/США: учётки администраторов, метаданные устройств) или EU-альтернатива,
+  ИИ-провайдер (S3); имена `crm.`/`skjema.` публикуются в CT-логах Let's Encrypt. Перечень с датой проверки — в ROPA и
+  политике конфиденциальности; формулировки о хранении в Норвегии заменяются на EU/EEA.
+- **Шифрование:** in transit — TLS 1.2+ (Caddy, ACME), HSTS (только Caddy, поэтапно); внутри сервера — изолированные сети Docker.
+  At rest: шифрование дисков VPS в документации Hostinger не найдено (уточнить); копии шифруются до отправки, ключи — в эскроу (§13).
 - **Приложения:** CSP (у `staff` — `frame-ancestors 'none'`), защитные заголовки, CSRF-защита server actions,
   проверка подлинности вебхуков (подпись или секрет плюс allowlist IP), отсутствие PII в логах (только идентификаторы).
-- **Доступ к Azure:** RBAC по принципу минимальных прав, отдельные учётки администраторов; PIM — если есть лицензия Entra ID P2.
+  Caddy перезаписывает `X-Forwarded-For`; приложения доверяют только ему (rate limit, журнал входов).
+- **Доступ к серверу и данным:** hPanel с 2FA, SSH по ключам через Tailscale, персональные учётки администраторов. Доступ
+  к hPanel или API Hostinger, к серверу, хранилищам копий и эскроу равен доступу ко всем данным — реестр таких лиц ведётся
+  рядом с ROPA (`docs/ops/access-register.md`) и пересматривается раз в квартал.
 - **Журнал безопасности:** входы, смена ролей, экспорты, скачивания вложений заявок, анонимизация.
-- **Загрузки:** белый список типов, лимит размера, карантин и обязательное сканирование Defender for Storage
-  (с этапа форм). Fail-closed: пока результата нет, при ошибке или недоступности сканера SAS не выдаётся,
-  сотрудник видит статус «проверяется»; `id-public` может только записывать в `quarantine`. Скачивание — только
-  короткоживущие user-delegation SAS и `Content-Disposition: attachment`.
+- **Загрузки:** белый список типов (по magic bytes; макро-форматы Office не принимаются), лимит размера, отдельные входящие тома
+  для public и staff, карантин и обязательная проверка ClamAV (с этапа форм). Fail-closed: файл переносится из `quarantine`
+  в `files` только по результату «чисто», записанному worker'ом в `documents` для того же SHA-256 (хэш считается в том же
+  проходе, что поток в clamd); файлы сверх лимитов сканирования, зашифрованные архивы и документы, OLE2 с макросами — `failed`
+  (clamd по умолчанию считает их чистыми); при устаревших сигнатурах, ошибке или недоступности clamd файл не выдаётся,
+  сотрудник видит «проверяется». public монтирует только `inbox-public`. Скачивание — только через route handler `staff`
+  после `requireUser()` и проверки политики, потоком, с `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`
+  и `Content-Security-Policy: default-src 'none'; sandbox`. Квоты загрузок по IP и в сутки — S2.
 - **ИИ:** human-in-the-loop, журнал вызовов, без обучения на данных клиента, раскрытие в политике конфиденциальности;
-  **DPIA обязательна** до этапа заявок и ИИ (S3) и до запуска (оценка физлиц с применением новой технологии).
-- **Телеметрия:** из URL-атрибутов удаляются query и сегменты с токенами из писем (опрос, отмена, отписка).
-- **Резервирование:** PITR PostgreSQL (локальный сбой), geo-backup PostgreSQL и GRS Blob (авария региона, §1);
-  инфраструктура восстанавливается из Bicep. Измеренное упражнение восстановления — до запуска prod, затем раз в квартал.
-- **Зависимости:** Dependabot/Renovate, `pnpm audit`, secret scanning в CI.
+  **DPIA обязательна** до этапа заявок и ИИ (S3) и до запуска (оценка физлиц с применением новой технологии);
+  в DPIA входят также единственный сервер, условия хостера (приостановка аккаунта, субпроцессоры) и фактический срок копий.
+- **Телеметрия и логи:** из URL-атрибутов удаляются query и сегменты с токенами из писем (опрос, отмена, отписка); те же
+  правила — в фильтре access-лога Caddy (плюс удаление Referer и User-Agent, маска IP), в `beforeSend`/`beforeBreadcrumb`
+  отчётов об ошибках; PostgreSQL пишет ошибки без DETAIL (`log_error_verbosity=terse`). Страницы с токеном в пути —
+  `Referrer-Policy: no-referrer` (S2).
+- **Резервирование:** внешние копии с PITR, которые ключ сервера не может удалить, вторая линия у другого провайдера,
+  учения восстановления — §13.
+- **Зависимости:** Dependabot/Renovate (npm и digest образов), `pnpm audit`, secret scanning в CI, аттестация происхождения образов.
 
-## 13. Среды, CI/CD, наблюдаемость
+## 13. Среды, секреты, доставка, резервные копии, наблюдаемость
 
-- **Локально:** docker compose (PostgreSQL, Azurite, Mailpit), fake-адаптеры Graph/подписания/LLM/e-mail (письма — в Mailpit),
-  тестовая регистрация Entra.
-- **test / prod:** одинаковый Bicep; отдельные регистрации Entra, отдельные ключи и поддомены отправки Brevo,
-  тестовая среда провайдера подписания с тестовыми пользователями BankID. Экономия в test: запланированный
-  workflow GitHub Actions по будням запускает PostgreSQL утром и останавливает вечером (и перезапускает остановку,
-  т.к. Azure сам включает сервер через 7 дней); worker масштабируется cron-скейлером KEDA на то же окно,
-  staff/public — до нуля по HTTP. Приёмка S1.3 начинается с полностью остановленной среды.
-- **CI (GitHub Actions, OIDC-федерация в Azure без секретов):** lint, typecheck, unit, интеграционные тесты
-  (Testcontainers), E2E (Playwright + axe) → образы в ACR → `job-migrate` (expand/contract) → выкатка в test
-  автоматически, в prod — с ручным подтверждением.
-- **Наблюдаемость:** OpenTelemetry → Application Insights; алерты: 5xx, ошибки задач, переполнение очереди,
-  неудачные вебхуки, ошибки отправки e-mail; availability-тест публичных форм.
+Порядок работ, команды и пороги алертов — [ops/vps-platform.md](ops/vps-platform.md); изменения кода — [feasibility.md](feasibility.md) §3.2.
+
+| Тема | Решение |
+|---|---|
+| Среды (D28) | Разработка: `pnpm dev` + зависимости из `docker-compose.yml` (PostgreSQL, Mailpit), fake-адаптеры Graph/подписания/LLM/e-mail/сканера, mock OIDC. Локальный production-like: `infra/compose.yaml` + `infra/compose.local.yaml` — те же образы и сервисы, что в prod; Caddy `tls internal` на `crm.localhost`/`skjema.localhost`, сервисы `oidc-mock`, `mailpit`, SeaweedFS (за Caddy, не MinIO), `APP_ENV=local`, секреты — файлы-заглушки; prod-конфигурацию проверяет `prod-config-check.sh` (`APP_ENV=prod`). Учение: `+ infra/compose.drill.yaml`. prod: `infra/compose.yaml` + `infra/compose.prod.yaml` на VPS — домены и ACME, секреты из SOPS, внешние хранилища копий, сертификаты Entra |
+| Test-среда | Постоянной нет: приёмка — на локальном production-like стеке; живые проверки Entra — тестовой регистрацией (redirect URI `https://crm.localhost/…`) или на prod до запуска; staging — временный VPS из тех же скриптов, если понадобится. Тестовые ключи Brevo и тестовая среда провайдера подписания (тестовые пользователи BankID) сохраняются. Выкатка, копии и восстановление проверяются локально до первого развёртывания на Hostinger |
+| Секреты (D23) | Источник истины — `infra/secrets/prod.sops.yaml` (SOPS + age; получатели — ключ сервера и не менее двух администраторов; там же ключи Entra). На сервере — root-only файлы с владельцем — uid сервиса; Compose монтирует каждому сервису только его секреты (`/run/secrets/<имя>`), конфигурация читает `<ИМЯ>_FILE`. Не через переменные окружения, Docker Manager или env-поля API Hostinger. Уход администратора — смена значений, не только получателей |
+| Эскроу ключей | Вне VPS (менеджер паролей клиента + офлайн-копия): age-ключи администраторов, ключи шифрования копий, ключи хранилищ (административные — только здесь), доступы hPanel, GitHub, DNS. Age-ключ сервера не хранится: новый сервер получает новый ключ, файл перешифровывается |
+| CI (D25) | GitHub Actions: lint, typecheck, unit, интеграционные (Testcontainers), E2E (Playwright + axe), `prod-config-check.sh` → образы `staff`, `public`, `worker`, `postgres` и пакет конфигурации `crm-infra` в GHCR с тегом git SHA и аттестацией происхождения; job «N-1» (старые образы против новой схемы); дальше — только по digest |
+| Выкатка (D25) | Job в GitHub Environment `production` с подтверждением, `concurrency`, правами только `packages: read` и `id-token: write`; доступ к VPS — Tailscale (OIDC, эфемерный узел), пользователь `deploy` с принудительной командой: блокировка → предпроверки (диск, WAL-архив, свежесть копии, health) → `pull` → `pg_create_restore_point` → `migrate` (expand/contract) → `up -d --wait --no-deps staff public worker` → smoke через Caddy; сбой — автоматический старт предыдущих digest. Паузу перезапуска сглаживает Caddy (активная проверка каждые 2 с, `lb_try_duration`). Не используются: Watchtower (архивирован), deploy action и Docker Manager Hostinger |
+| Откат | Автоматически в `deploy.sh` или предыдущие digest через `workflow_dispatch`; БД — исправление вперёд, PITR — крайняя мера |
+| Копии БД (D22) | pgBackRest ≥ 2.59.3: асинхронный WAL-архив (`archive_timeout` 60 с, `archive-push-queue-max` задан, сброс WAL — алерт), полная копия еженедельно (`repo1-retention-full=5`), разностная ночью, шифрование → EU S3 провайдера A; окно PITR 28–35 дней. Вторая линия — ночной `pg_dump -Fc` + globals от суперпользователя → restic → EU S3 провайдера B, 30 дней, ежемесячный тест восстановления |
+| Копии файлов | restic (шифрование до отправки) томов `files`, `quarantine`, `inbox-*` → A каждые 15 мин, 35 дней; ночной `restic copy` → B. Образы и `git bundle` трёх последних выпусков → A (восстановление без GitHub и аккаунта Hostinger) |
+| Копии Hostinger | Еженедельная копия VM включена по умолчанию; место хранения не документировано («отдельно от сервера»), до 2 + 2 копий, только целиком, не скачивается, по условиям — «из любезности», внутри — данные и расшифрованные секреты. Выключена до письменного ответа Hostinger о месте и сроке хранения; включение — решение пользователя с записью в DPIA |
+| Цели и защита копий | RPO БД ≤ 15 мин (на практике 1–5 мин; замеряется еженедельно), файлов ≤ 15 мин, второй линии ≤ 24 ч; RTO ≤ 1 рабочий день от объявления аварии. Бакет на назначение; ключ VPS по политике бакета не может удалять версии, менять lifecycle, versioning, политику и сроки блокировки; object lock (compliance, ≥ 14 дней) там, где есть; административные ключи — только в эскроу; восстановление — ключом «только чтение». Фактический срок хранения — до ≈ 60 дней (§10.9) |
+| Проверка восстановления | Еженедельно автоматически — восстановление на заданный момент в изолированный одноразовый контейнер (`--archive-mode=off`, ключ «только чтение») с замером RPO по `ops_status.worker_heartbeat`. До запуска prod (первое — у другого EU-провайдера) и раз в квартал — учение: новый VPS по скриптам, восстановление БД, файлов и секретов из эскроу, worker остановлен до переключения, сверка файлов и строк `documents`, повторное применение журнала удалений (вне БД — бэклог 11), переключение DNS, замер RTO; раз в год — сценарий «текущие объекты удалены» |
+| Мониторинг (D26) | Вне VPS (монитор на том же сервере падает вместе с ним): малый VPS у другого EU-провайдера — Uptime Kuma (`healthz`/`readyz`, сроки TLS, DNS, закрытые порты) и GlitchTip (ошибки через Sentry SDK, PII вырезается до отправки); альтернатива — Sentry SaaS EU (события — во Франкфурте, метаданные аккаунта — в США). Healthchecks.io (без персональных данных) — сигналы таймеров копий, проверок и самого монитор-VPS |
+| Проверки и алерты | Таймер на хосте: диск (порог и рост), `pg_stat_archiver` и сброс WAL, пульс worker, возраст и ошибки задач очереди, health и перезапуски контейнеров, 5xx Caddy, возраст сигнатур ClamAV, сроки сертификатов, OOM, ожидающие обновления. Алерты — e-mail администраторам |
+| Логи и трассировки | stdout контейнеров → journald, 30 дней; access-логи Caddy — без query, токенов, Referer и User-Agent, с маской IP (срок в ROPA); PostgreSQL — без DETAIL. OpenTelemetry и редактирование URL сохраняются, экспортер Application Insights удаляется; OTLP-экспорт — при потребности |
 
 ## 14. Решения (ADR-lite) и открытые вопросы
 
 | # | Решение | Статус |
 |---|---|---|
-| D1 | Azure Container Apps: `staff`, `public`, `worker` + job миграций | предложено |
-| D2 | PostgreSQL Flexible Server + Drizzle ORM; роли БД на приложение; RLS только для данных жюри | предложено |
-| D3 | Entra ID OIDC в приложении через Better Auth (провайдер Microsoft, сессии в PostgreSQL). Auth.js/NextAuth не использовать: с 2025 г. только исправления безопасности, v5 так и не вышла из beta. Запасной вариант — встроенная аутентификация Container Apps (Easy Auth) для целиком закрытого `ca-staff`. Спайк в S1.2 (чек-лист — бриф S1) | предложено |
+| D1 | Azure Container Apps: `staff`, `public`, `worker` + job миграций | **отменено 2026-10-13** → D17 |
+| D2 | PostgreSQL Flexible Server + Drizzle ORM; роли БД на приложение; RLS только для данных жюри | **отменено 2026-10-13** в части Flexible Server → D18; Drizzle, роли на приложение и RLS действуют |
+| D3 | Entra ID OIDC в приложении через Better Auth (провайдер Microsoft, сессии в PostgreSQL). Auth.js/NextAuth не использовать: с 2025 г. только исправления безопасности, v5 так и не вышла из beta. Спайк S1.2 пройден ([spikes/s1.2-better-auth-entra.md](spikes/s1.2-better-auth-entra.md)); запасной вариант Easy Auth Container Apps отменён 2026-10-13 вместе с Azure | предложено; реализовано в S1.2 |
 | D4 | Graphile Worker; задачи ставятся в той же транзакции только через SECURITY DEFINER функции `queue.enqueue_public/staff` с белыми списками; однократность внешних эффектов — `outbound_operations` (§10.10) | предложено |
 | D5 | Системная почта — Brevo (EU) за `EmailPort`; запасной адаптер — Exchange Online/Graph (только транзакционные). ACS Email не использовать (вывод из эксплуатации 30.09.2028) | предложено |
 | D6 | Бронирование: A — общая страница Microsoft Bookings + синхронизация через Graph (по умолчанию); B — своё на Graph, если A не устроит. Cal.com — нет | предложено; подтвердить лицензию M365 |
-| D7 | LLM — Azure OpenAI, развёртывание Data Zone Standard EU, за `LlmPort`; ИИ только подсказывает. Claude в Foundry не подходит для персональных данных (нет обработки только в EU) | предложено |
-| D8 | IaC на Bicep (Azure Verified Modules), CI на GitHub Actions с OIDC | предложено |
+| D7 | LLM — Azure OpenAI, развёртывание Data Zone Standard EU, за `LlmPort` | **отменено 2026-10-13** → D29 |
+| D8 | IaC на Bicep (Azure Verified Modules), CI на GitHub Actions с OIDC | **отменено 2026-10-13** → D25 |
 | D9 | Realtime не используется | предложено |
 | D10 | Отдельное приложение `public` с минимальными правами | предложено |
-| D11 | PostgreSQL: private access в VNet и geo-redundant backup включаются при создании сервера (позже не изменить); доступ к Norway West запросить заранее. Поддержку geo-backup на Burstable проверить в WP0; если её нет — General Purpose или отказ от geo-backup с явным RPO | предложено |
-| D12 | Сканирование загрузок — Defender for Storage, fail-closed | предложено |
+| D11 | PostgreSQL: private access в VNet и geo-redundant backup при создании сервера | **отменено 2026-10-13** → D22 |
+| D12 | Сканирование загрузок — Defender for Storage, fail-closed | **отменено 2026-10-13** → D21 |
 | D13 | Капча — Friendly Captcha (EU) | предложено |
 | D14 | UI: shadcn/ui на примитивах Base UI (`-b base`), дизайн-система — [design/design-system.md](design/design-system.md) | принято пользователем 2026-10-13 |
 | D15 | Канбан: Pragmatic Drag and Drop (вместо dnd-kit) | принято пользователем 2026-10-13 |
 | D16 | Новые таблицы `user_preferences`, `user_drafts`, `notifications`, `notification_settings`, `segment_exclusions`, снимок аудитории рассылки; окно отмены отправки 10 с / 30 с | принято пользователем 2026-10-13 |
+| D17 | Платформа: отдельный VPS Hostinger KVM 4 (4 vCPU / 16 ГБ / 200 ГБ NVMe) в ДЦ EU (Германия, иначе Франция), Ubuntu 24.04 LTS, Docker Compose; периметр — firewall Hostinger и nftables на хосте; сети `edge_staff`/`edge_public`/`db`/`scan`/`egress`; ограниченные по размеру ФС для входящих томов; единственный сервер принимается явно (RTO ≤ 1 рабочий день, включая риск приостановки аккаунта) (§5) | предложено 2026-10-13 (заменяет D1) |
+| D18 | PostgreSQL в контейнере: свой Debian-образ с pgBackRest, порт не публикуется, LOGIN-роли с паролями SCRAM в групповых ролях, без Entra-аутентификации в БД; `bootstrap` (peer через сокет) отдельно от `migrate`; 17 или 18 — решить до S1.3 шаг 1 (у образа 18 другой путь тома; бэклог 41) (§5, §6.3) | предложено 2026-10-13 (заменяет D2 в части платформы) |
+| D19 | Обратный прокси — Caddy ≥ 2.11.7 (не root) со статическим Caddyfile: ACME, HTTP/3, HSTS (единственный владелец заголовка, поэтапно), лимиты тела и таймауты, активная проверка 2 с + `lb_try_duration`, access-лог с фильтром (без query, токенов, Referer, User-Agent; маска IP); без доступа к `docker.sock` (Traefik отклонён по этой причине) | предложено 2026-10-13 |
+| D20 | Файлы: тома `inbox-public`, `inbox-staff`, `quarantine` и `files` (`files/`, `signed/`, `exports/`) за `StoragePort`; приложения пишут только в свой inbox, дальше — worker; выдача только через `staff` после проверки прав вместо SAS; Azurite удаляется, MinIO не использовать (репозиторий архивирован, уязвимости не исправляются) (§12) | предложено 2026-10-13 (заменяет Blob Storage) |
+| D21 | Сканирование загрузок — ClamAV (`clamav/clamav:1.4.x_base`, LTS до 15.08.2027 — переход до этой даты) в сети `scan`, worker → clamd INSTREAM, fail-closed: `AlertExceedsMax`, `AlertEncrypted`, `AlertBrokenExecutables`, `AlertOLE2Macros` включены, такие файлы — `failed`; устаревшие сигнатуры останавливают выдачу (§11, §12) | предложено 2026-10-13 (заменяет D12) |
+| D22 | Резервные копии: pgBackRest (WAL-архив + полные/разностные, шифрование) и restic для файлов — в EU S3 провайдера A; ночной `pg_dump` + globals и копия файлов — у провайдера B; бакет на назначение, ключ VPS по политике бакета не удаляет версии и не меняет lifecycle/политики, object lock где есть; восстановление — ключом «только чтение» и `--archive-mode=off`; еженедельное автовосстановление с замером RPO, квартальное учение (первое — у другого провайдера); RPO ≤ 15 мин, RTO ≤ 1 рабочий день; копии Hostinger выключены до ответа о месте хранения. Выбор провайдеров A и B — предложение в S1.3, аккаунты — S1.4 (§13) | предложено 2026-10-13 (заменяет D11) |
+| D23 | Секреты: SOPS + age в репозитории (включая ключи Entra), файлы-секреты Compose, `<ИМЯ>_FILE` в конфигурации; эскроу ключей вне VPS (без age-ключа сервера); при уходе администратора меняются значения (§13) | предложено 2026-10-13 (заменяет Key Vault) |
+| D24 | Entra: регистрации `crm-staff` (вход) и `crm-worker` (Graph app-only, `Application.Read.All`), сертификаты `private_key_jwt` со своим подписантом, ключи в SOPS и эскроу, Owners — администраторы CRM, ротация ≤ 180 дней с контролем сроков; гости жюри — B2B, подписка Azure только для биллинга MAU — по согласию клиента (§6.1, §6.4) | предложено 2026-10-13 (заменяет managed identities) |
+| D25 | Доставка: образы и пакет конфигурации `crm-infra` в GHCR по digest с аттестацией, job «N-1», выкатка из GitHub Environment `production` с подтверждением через Tailscale и пользователя `deploy` с принудительной командой (блокировка → предпроверки → `pull` → restore point → `migrate` → `up --wait` → smoke → автоматический откат); подготовка хоста — скрипты `infra/host/`, независимые от шаблона Hostinger (§13) | предложено 2026-10-13 (заменяет D8) |
+| D26 | Наблюдаемость: Uptime Kuma и GlitchTip на малом VPS у другого EU-провайдера (или Sentry SaaS EU), Healthchecks.io для таймеров и монитор-VPS, скрипт проверок хоста с пульсом worker, journald 30 дней, логи без PII (фильтр Caddy, `terse` в PostgreSQL, `beforeBreadcrumb`); экспортер Application Insights удаляется (§13) | предложено 2026-10-13 (заменяет Application Insights) |
+| D27 | Размещение данных — EU/EEA (ДЦ Hostinger в Германии/Франции, копии у EU-провайдеров) вместо Norway East; Hostinger — обработчик по DPA (сторона договора уточняется, субпроцессоры по приложению 3 — §12); в ROPA также GitHub, Tailscale (или альтернатива), Healthchecks, провайдеры копий и монитор-VPS, фактический срок копий; ROPA, DPIA и политика конфиденциальности обновляются (§12) | предложено 2026-10-13; согласовать с клиентом (feasibility §7, вопрос 14) |
+| D28 | Среды: разработка, локальный production-like стек на тех же compose-файлах, prod; постоянной test-среды нет, staging — временный VPS при необходимости (§13) | предложено 2026-10-13 (заменяет test-среду в Azure) |
+| D29 | ИИ-провайдер — открытый вопрос S3: `LlmPort` сохраняется; варианты (Azure OpenAI Data Zone EU как отдельный API, Mistral EU, Claude через Bedrock/Vertex EU, OpenAI EU) — [feasibility.md](feasibility.md) §3.3 | открыто до S3 (заменяет D7) |
+
+**Отклонённые и изменённые предложения проработки 2026-10-13** (принятые отражены в D17–D27 и брифах S1.3/S1.4):
+
+- Контейнер восстановления без выхода в сеть — отклонено: восстановлению нужен `archive-get` из хранилища; защиту дают ключ
+  «только чтение», `--archive-mode=off` и отдельная сеть без сервисов.
+- Привязка sshd к адресу Tailscale — заменена правилом nftables (22 только с `tailscale0`): привязка к адресу ломает старт sshd,
+  если Tailscale поднимается позже.
+- Образы (`docker save`) каждого выпуска в хранилище копий — ограничено тремя последними выпусками (рост объёма).
+- Локальный стек в режиме `APP_ENV=test` — не выбран: вместо него `prod-config-check.sh` с `APP_ENV=prod`.
+- Проверка аттестаций образов на сервере — отложена (бэклог 51): аттестации создаются в CI, проверка на хосте требует
+  отдельного инструмента и токена.
+- Хэширование User-Agent в access-логе — заменено удалением (не нужен для эксплуатации).
+- Удаление файлов без строки `documents` при сверке после восстановления — заменено переносом в `orphans/` с удалением по сроку.
 
 Открытые вопросы к клиенту и их влияние — в [feasibility.md](feasibility.md), раздел «Открытые вопросы».

@@ -148,7 +148,7 @@
 ### 4.9 Конструктор форм и редактор шаблонов (S2)
 - **Skjemabygger** (`/forms/[id]/edit`): одна колонка карточек полей и меню «Legg til felt» с типами, включая норвежские поля §7.4, согласие и файл. Настройки поля — в правой панели: подпись и подсказка nb/en, обязательность, связь с CRM «Lagres som: Person · E-post». Порядок — кнопками «Flytt opp / ned» и перетаскиванием (2.5.7). Простая условная видимость: «Vis når <felt> er <verdi>». Предпросмотр nb/en × lys/mørk × 375 px/desktop. Версии: «Publisert v3 · endringer i utkast»; «Publiser» показывает сводку (изменения действуют для новых отправок). «Kopier innbyggingskode» с выбором темы и языка.
 - Формы мероприятия и utlysning создаются и правятся с их страниц; «Skjema» показывает все формы.
-- **Maleditor** (`/email/templates/[id]`): ограниченный rich text (заголовок, жирный, списки, ссылки, кнопка-ссылка); поля слияния вставляются через «{» как токены; вкладки nb/en с меткой «Mangler engelsk»; «Oversett utkast med KI» (Azure OpenAI, результат помечен «KI-utkast – kontroller før bruk»); предпросмотр на реальной записи; «Send test til meg». Layout писем нейтральный, светлый, из hex-токенов (§17).
+- **Maleditor** (`/email/templates/[id]`): ограниченный rich text (заголовок, жирный, списки, ссылки, кнопка-ссылка); поля слияния вставляются через «{» как токены; вкладки nb/en с меткой «Mangler engelsk»; «Oversett utkast med KI» (с S3 — после выбора ИИ-провайдера, D29; до этого действие скрыто; результат помечен «KI-utkast – kontroller før bruk»); предпросмотр на реальной записи; «Send test til meg». Layout писем нейтральный, светлый, из hex-токенов (§17).
 
 ### 4.10 Varsler (S2)
 - `/notifications`, счётчик в боковой панели; опрос раз в 60 с и при возврате фокуса в окно. Типы: tildelt meg; @nevnt; oppgave forfaller; ny innsending i mitt skjema; søknad kom inn i min fase; jurymedlem leverte vurdering eller meldte inhabil; signering fullført eller feilet; e-post returnert; результат фоновой задачи (§6.4).
@@ -317,8 +317,8 @@ KI ничего не применяет сам. Карточка «KI-forslag» 
 - Выделение: колонка чекбоксов, X, диапазон через Shift. Ctrl/⌘ A выделяет страницу и показывает «Alle 50 på denne siden er valgt. Velg alle 1 284 treff» / «All 50 on this page are selected. Select all 1,284 results» (P1). Esc снимает выделение. Выделенная строка — фон `selected` и отмеченный чекбокс.
 - Панель выделения внизу: «3 valgt» с «Tildel eier», «Legg til etikett», «Legg til i liste», «Meld på arrangement» (Personer), «Flytt til fase», «Eksporter», «Slett»; остальное — «…» (палитра). `scroll-padding-bottom` равен её высоте. Массовые письма проходят проверку согласий и предпросмотр (класс C).
 - Фильтры: поиск с debounce 300 мс, фасеты со счётчиками, удаляемые чипы, «Nullstill filtre». Число результатов — `role="status"`: «412 treff» / «412 results».
-- Сортировка имён на сервере: `ORDER BY name COLLATE "nb-NO-x-icu"` (наличие на Azure проверить; если нет — `CREATE COLLATION … (provider = icu, locale = 'nb-NO')`), на клиенте `Intl.Collator('nb', { numeric: true })`. Тест: «Zeta, Ærlig, Øst, Åsen, Aasen» — одинаково на сервере и клиенте (ICU nb считает «aa» равным «å» и ставит после него; проверено на ICU 78.3).
-- «Eksporter» выгружает ровно текущий вид: фильтры и видимые колонки. По умолчанию XLSX (write-excel-file 4.1), CSV — UTF-8 с BOM и разделителем `;`, числа без форматирования. Экспорт выполняет worker, он пишется в `audit_log` и выдаётся через SAS. Роли: Admin и Advisor.
+- Сортировка имён на сервере: `ORDER BY name COLLATE "nb-NO-x-icu"` (наличие в образе PostgreSQL проверяет smoke образа — S1.3; если нет — `CREATE COLLATION … (provider = icu, locale = 'nb-NO')`), на клиенте `Intl.Collator('nb', { numeric: true })`. Тест: «Zeta, Ærlig, Øst, Åsen, Aasen» — одинаково на сервере и клиенте (ICU nb считает «aa» равным «å» и ставит после него; проверено на ICU 78.3).
+- «Eksporter» выгружает ровно текущий вид: фильтры и видимые колонки. По умолчанию XLSX (write-excel-file 4.1), CSV — UTF-8 с BOM и разделителем `;`, числа без форматирования. Экспорт выполняет worker, он пишется в `audit_log` и выдаётся route handler'ом staff после проверки прав (до 2026-10-13 — SAS). Роли: Admin и Advisor.
 
 ## 9. Доступность
 
@@ -357,7 +357,7 @@ KI ничего не применяет сам. Карточка «KI-forslag» 
 | public | `locales: ['nb', 'en-GB']`, `localePrefix: { mode: 'always', prefixes: { 'en-GB': '/en' } }` (next-intl 4.14.9), `localeCookie: false`; `en-GB` грузит `en.json`; голый `/` перенаправляется по Accept-Language | `/nb/…`, `/en/…` | `nb` |
 | письма | `persons.preferred_locale` (S2, в PII-реестре), иначе язык формы; язык передаётся в подписанном токене ссылок | — | `nb` |
 
-- Локаль форматирования: `nb` → `nb-NO`, `en` → **`en-GB`**. Голый `en` даёт en-US: «10/13/26», «9:05 AM», неделю с воскресенья. Тест: в английском интерфейсе `format.dateTime(d, { dateStyle: 'short' })` даёт «13/10/2026». `timeZone: 'Europe/Oslo'` задаётся явно в `getRequestConfig` и в worker: контейнеры Azure работают в UTC.
+- Локаль форматирования: `nb` → `nb-NO`, `en` → **`en-GB`**. Голый `en` даёт en-US: «10/13/26», «9:05 AM», неделю с воскресенья. Тест: в английском интерфейсе `format.dateTime(d, { dateStyle: 'short' })` даёт «13/10/2026». `timeZone: 'Europe/Oslo'` задаётся явно в `getRequestConfig` и в worker: контейнеры (Docker на VPS) работают в UTC, TZ в образах не задаётся.
 - Переключатель — в меню пользователя, на страницах входа и отказа в доступе и сверху двуязычной формы. Варианты «Norsk bokmål» (`lang="nb"`) и «English» (`lang="en"`), без флагов. Переключение сохраняет страницу; в staff введённое не теряется (черновики на сервере), в public — §7.3. next-intl 4.14.9 (≥ 4.9.1 из-за CVE с open redirect).
 
 ### 10.2 Каталоги и правила текста
@@ -417,7 +417,7 @@ KI ничего не применяет сам. Карточка «KI-forslag» 
 | Метрика | Бюджет | Как измеряется |
 |---|---|---|
 | Визуальная реакция на ввод | ≤ 100 мс | Playwright-тайминги, React Profiler |
-| INP p75 (staff и public) | ≤ 200 мс | web-vitals → Application Insights (без PII) |
+| INP p75 (staff и public) | ≤ 200 мс | web-vitals без PII (канал сбора — после отмены Application Insights, D26; до выбора — Playwright и Lighthouse) |
 | LCP p75 публичной формы (4G, средний телефон) | ≤ 2,5 с | Lighthouse CI на тестовой странице (S2) |
 | CLS | ≤ 0,1; в iframe высота не прыгает после первого кадра без действия пользователя | Lighthouse, E2E embed-стенда |
 | Переход между страницами staff | каркас со скелетоном ≤ 200 мс; данные ≤ 1 с при 20 тыс. записей | E2E-тайминги |

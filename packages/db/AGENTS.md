@@ -21,7 +21,9 @@
 - Новая задача очереди → `CREATE OR REPLACE` нужной функции `queue.enqueue_public/staff` в той же миграции,
   что и её таблица; payload проверяется точно, `job_key`/`run_at`/`priority`/`max_attempts` не принимаются от вызывающего.
 - Bootstrap только для `APP_ENV=local` и loopback-хостов; пароли существующих ролей не меняет (повторный запуск — no-op).
-  Сменить пароль локально: `docker compose down -v` и заново `pnpm db:migrate`.
+  Сменить пароль локально: `docker compose down -v` и заново `pnpm db:migrate`. Это состояние до S1.3: S1.3 разделяет
+  `bootstrap` и `migrate` (выбор командой, сокет для admin URL, смена пароля по сверке SCRAM) —
+  [S1.3-local-prod.md](../../docs/stages/S1.3-local-prod.md), шаг 4.
 - Порядок: Graphile Worker до Drizzle — миграция `0001` выдаёт `app_worker` гранты на его схему
   и default privileges для объектов будущих версий.
 - Graphile Worker включает RLS на своих `_private_*` таблицах без политик. Миграция `0002` даёт `app_worker`
