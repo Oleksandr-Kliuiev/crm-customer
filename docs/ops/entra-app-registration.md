@@ -108,10 +108,11 @@ Linked subscriptions**) — только для оплаты, без ресур�
 | worker | `ENTRA_WORKER_CLIENT_ID`, `ENTRA_WORKER_CERT_FILE`, `ENTRA_WORKER_KEY_FILE` | client ID, сертификат и ключ `crm-worker` |
 | worker | `GRAPH_ADAPTER` | `entra` (по умолчанию; `fake` вне `local` не принимается); `GRAPH_BASE_URL` — удалить |
 
-До реализации S1.3 код поддерживает только client secret (`ENTRA_CLIENT_SECRET`) и не имеет адаптера Graph `entra`. Живая
-проверка входа на этом коде — только тестовой регистрацией с временным секретом (≤ 6 мес., отдельно от prod, удалить после S1.3);
-переключает `.env` скрипт `tools/dev/use-entra.sh` (tenant и client id — аргументами; бэклог 47). У prod-регистраций
-client secrets нет.
+С S1.3 (шаг 2) staff входит по сертификату (`private_key_jwt`: свой подписант, PS256, `x5t#S256`), worker читает Graph
+адаптером `entra` по сертификату `crm-worker`; ключ — PKCS#8 RSA ≥ 3072 бит, иначе конфигурация не стартует. Client secret
+принимается только при `APP_ENV=local`. Живая проверка с машины разработчика — тестовой регистрацией (отдельно от prod,
+redirect на localhost): `tools/dev/use-entra.sh <tenant> <client> --cert <crt> <key>` или, временно, с секретом (≤ 6 мес.,
+удалить после проверки). У prod-регистраций client secrets нет; `entra.credentials.check` показывает их число (`secrets`).
 
 ## 9. Ручная проверка после регистрации
 

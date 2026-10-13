@@ -8,7 +8,7 @@ import { createLogger } from "./logger/logger.ts";
 function context(lines: string[]): JobContext {
   const logger = createLogger({ level: "info", service: "test", sink: (line) => lines.push(line) });
   // platform.ping never touches the database.
-  return { logger, db: {} as NodePgDatabase, jobId: "1", attempt: 1, maxAttempts: 3 };
+  return { logger, db: {} as NodePgDatabase, ports: { graph: null }, jobId: "1", attempt: 1, maxAttempts: 3 };
 }
 
 describe("platform jobs", () => {

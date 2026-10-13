@@ -1,10 +1,11 @@
-import { isDomainError, type JobMap, type Logger, TASK_NAME } from "@crm/core/platform";
+import { type IntegrationPorts, isDomainError, type JobMap, type Logger, TASK_NAME } from "@crm/core/platform";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { type CronItem, parseCronItems, type ParsedCronItem, type Task, type TaskList } from "graphile-worker";
 
 export interface TaskDeps {
   readonly logger: Logger;
   readonly db: NodePgDatabase;
+  readonly ports: IntegrationPorts;
 }
 
 /** Key Graphile Worker adds to the payload of jobs scheduled by cron. */
@@ -47,6 +48,7 @@ export function buildTaskList(maps: readonly JobMap[], deps: TaskDeps): TaskList
           await definition.run(scheduled ? withoutCronKey(payload) : payload, {
             logger,
             db: deps.db,
+            ports: deps.ports,
             jobId: job.id,
             attempt: job.attempts,
             maxAttempts: job.max_attempts,

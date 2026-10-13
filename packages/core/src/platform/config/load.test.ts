@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createTestCertificate } from "@crm/integrations/entra/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { ConfigError } from "../errors.ts";
 import { type Env, loadConfig } from "./load.ts";
@@ -35,13 +36,16 @@ const staffAuth: Env = {
   ENTRA_CLIENT_SECRET: "placeholder-secret-value",
 };
 
-/** The same staff auth as files (secrets outside local). */
+const staffCertificate = createTestCertificate().writeTo(secretDir, "crm-staff");
+
+/** Staff auth outside local: secrets as files, the `crm-staff` certificate instead of a client secret. */
 const staffAuthFiles: Env = {
   BETTER_AUTH_SECRET_FILE: secretFile("auth-secret", `${"x".repeat(32)}\n`),
   BETTER_AUTH_URL: "https://crm.example.no",
   ENTRA_TENANT_ID: "00000000-0000-0000-0000-000000000001",
   ENTRA_CLIENT_ID: "00000000-0000-0000-0000-000000000002",
-  ENTRA_CLIENT_SECRET_FILE: secretFile("client-secret", "placeholder-secret-value"),
+  ENTRA_CLIENT_CERT_FILE: staffCertificate.certFile,
+  ENTRA_CLIENT_KEY_FILE: staffCertificate.keyFile,
 };
 
 function issuesOf(fn: () => unknown): string[] {
@@ -72,7 +76,7 @@ describe("loadConfig", () => {
   it("reads secrets from files outside local", () => {
     const config = loadConfig("staff", { ...prodBase, ...staffAuthFiles });
     expect(config.database).toEqual({ url: "postgres://crm_staff:pw@postgres:5432/crm", poolMax: 5 });
-    expect(config.auth).toMatchObject({ secret: "x".repeat(32), clientSecret: "placeholder-secret-value" });
+    expect(config.auth).toMatchObject({ secret: "x".repeat(32), credential: { kind: "certificate" } });
     expect(config.auth?.tenantId).toBe("00000000-0000-0000-0000-000000000001");
   });
 
@@ -115,7 +119,7 @@ describe("loadConfig", () => {
     const env = { ...localBase, DATABASE_URL_STAFF: "postgres://u:p@localhost/crm" };
     expect(loadConfig("staff", env).auth).toBeNull();
     expect(issuesOf(() => loadConfig("staff", { ...env, ENTRA_TENANT_ID: staffAuth["ENTRA_TENANT_ID"] }))).toEqual([
-      "BETTER_AUTH_SECRET, BETTER_AUTH_URL, ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET",
+      "BETTER_AUTH_SECRET, BETTER_AUTH_URL, ENTRA_CLIENT_ID, ENTRA_CLIENT_CERT_FILE (or ENTRA_CLIENT_SECRET)",
     ]);
   });
 
@@ -156,8 +160,8 @@ describe("loadConfig", () => {
 
   it("uses the fake Graph adapter only locally", () => {
     const local = { ...localBase, DATABASE_URL_WORKER: "postgres://w:pw@localhost/crm" };
-    expect(loadConfig("worker", local).graphAdapter).toBe("entra");
-    expect(loadConfig("worker", { ...local, GRAPH_ADAPTER: "fake" }).graphAdapter).toBe("fake");
+    expect(loadConfig("worker", local).graph).toBeNull();
+    expect(loadConfig("worker", { ...local, GRAPH_ADAPTER: "fake" }).graph).toEqual({ adapter: "fake" });
     expect(issuesOf(() => loadConfig("worker", { ...prodBase, GRAPH_ADAPTER: "fake" }))).toEqual(["GRAPH_ADAPTER"]);
   });
 

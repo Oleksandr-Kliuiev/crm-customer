@@ -1,7 +1,16 @@
+import type { GraphDirectoryPort } from "@crm/integrations/graph";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { z } from "zod";
 import { DomainError } from "../errors.ts";
 import type { Logger } from "../logger/logger.ts";
+
+/**
+ * Integration ports (`packages/integrations/*`) the worker hands to every job (backlog 25). A port is null when the
+ * environment does not configure it (locally); a job that needs it fails with a precondition error.
+ */
+export interface IntegrationPorts {
+  readonly graph: GraphDirectoryPort | null;
+}
 
 /**
  * Job handler contract shared by all modules (conventions §7). Modules export a `jobs` map from their
@@ -12,9 +21,11 @@ export interface JobContext {
   readonly logger: Logger;
   /**
    * Drizzle over the worker's own pool (S1-contracts §6 budget), connected as app_worker. Handlers never open
-   * pools of their own. Integration ports (Graph, mail, signing) join this context with S1.3.
+   * pools of their own.
    */
   readonly db: NodePgDatabase;
+  /** External systems are reached only through these (AGENTS invariant 3). */
+  readonly ports: IntegrationPorts;
   readonly jobId: string;
   readonly attempt: number;
   readonly maxAttempts: number;

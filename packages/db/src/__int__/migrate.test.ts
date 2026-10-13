@@ -158,7 +158,7 @@ describe("grants (contracts §2)", () => {
     });
   });
 
-  it("give app_worker the queue log, Graphile Worker's schema, what roles.sync and privacy.retention need", async () => {
+  it("give app_worker the queue log, Graphile Worker's schema, what roles.sync, privacy.retention and ops_status need", async () => {
     const grants = await withClient(db.urls.admin, (admin) => grantsOf(admin, "app_worker"));
     const inQueue = grants.filter((grant) => / queue[.:]/.test(grant));
     expect(inQueue).toEqual(["relation queue.enqueue_log: DELETE,SELECT", "schema queue: USAGE"]);
@@ -171,6 +171,7 @@ describe("grants (contracts §2)", () => {
       "function privacy.anonymize_user(uuid,text): EXECUTE",
       "relation public.audit_log: SELECT",
       "relation public.erasure_log: INSERT,SELECT",
+      "relation public.ops_status: INSERT,SELECT,UPDATE",
       "relation public.retention_rules: SELECT",
       "relation public.sessions: DELETE,SELECT",
       "relation public.users: SELECT",

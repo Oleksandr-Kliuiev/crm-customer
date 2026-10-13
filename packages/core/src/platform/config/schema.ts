@@ -26,6 +26,7 @@ export const ADMIN_URL_VARIABLE = "DATABASE_URL_ADMIN";
  * removed); outside APP_ENV=local only the file form is accepted (AGENTS invariant 4). An app resolves only its own.
  */
 export const SECRET_VARIABLES: Readonly<Record<AppName, readonly string[]>> = {
+  // ENTRA_CLIENT_SECRET is accepted only with APP_ENV=local (S1.3 §5); outside it, config/entra.ts refuses it.
   staff: [DATABASE_URL_VARIABLE.staff, "BETTER_AUTH_SECRET", "ENTRA_CLIENT_SECRET"],
   public: [DATABASE_URL_VARIABLE.public],
   worker: [DATABASE_URL_VARIABLE.worker],
@@ -89,12 +90,25 @@ export const KNOWN_PLACEHOLDER_AUTH_SECRETS: readonly string[] = [
 export const GRAPH_ADAPTERS = ["entra", "fake"] as const;
 export type GraphAdapterKind = (typeof GRAPH_ADAPTERS)[number];
 
-/** Worker: Microsoft Graph adapter for `roles.sync`; `fake` (fixture directory) only with APP_ENV=local. */
+/** The real Microsoft Graph origin (S1-contracts §5: worker → Graph is an allowed outbound call). */
+export const GRAPH_BASE_URL = "https://graph.microsoft.com";
+
+/**
+ * Worker: Microsoft Graph adapter for `roles.sync` and `entra.credentials.check`; `fake` (fixture directory) only
+ * with APP_ENV=local. The `entra` adapter authenticates as `crm-worker` with a certificate (D24).
+ */
 export const workerEnvSchema = z.object({
   GRAPH_ADAPTER: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.enum(GRAPH_ADAPTERS, { error: `must be one of: ${GRAPH_ADAPTERS.join(", ")}` }).default("entra"),
   ),
+  ENTRA_TENANT_ID: optionalText.pipe(z.guid("must be a GUID").optional()),
+  ENTRA_STAFF_CLIENT_ID: optionalText.pipe(z.guid("must be a GUID").optional()),
+  ENTRA_WORKER_CLIENT_ID: optionalText.pipe(z.guid("must be a GUID").optional()),
+  /** Like staff: anything but Entra ID only with APP_ENV=local (the mock). */
+  ENTRA_AUTHORITY: optionalText.pipe(httpUrl("must be an http(s) URL").optional()),
+  /** Anything but GRAPH_BASE_URL only with APP_ENV=local (the Graph stub of the mock). */
+  GRAPH_BASE_URL: optionalText.pipe(httpUrl("must be an http(s) URL").optional()),
 });
 
 export const publicEnvSchema = z.object({

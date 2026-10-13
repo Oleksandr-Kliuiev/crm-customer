@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@crm/config": "workspace:*",
+    "@crm/oidc-mock": "workspace:*",
     "@types/node": "^24.19.2",
     "@types/pg": "8.23.1",
     "typescript": "~6.0.3",

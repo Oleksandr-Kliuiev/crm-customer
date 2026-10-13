@@ -12,12 +12,13 @@
 | `policy.ts` | матрица S1: `can`, `assertCan`, `startPath`, `rolesFor` — чистые функции |
 | `access.ts` | `SessionUser`: эффективные роли = пусто при `inactive`, устаревших ролях (60 мин), без ролей |
 | `schema.ts` | таблицы Better Auth (`users`, `sessions`, `accounts`, `verifications`), PII через `pii()` |
-| `auth/options.ts` | конфигурация Better Auth: провайдер Microsoft, своя проверка ID-токена, database hooks |
+| `auth/options.ts` | конфигурация Better Auth: провайдер Microsoft (`clientAssertion` своим подписантом или client secret только local), своя проверка ID-токена, database hooks |
 | `auth/create.ts` | экземпляр Better Auth, HTTP-allowlist эндпоинтов, `getSession` без кэша и продления |
 | `auth/sign-in-scope.ts` | `AsyncLocalStorage`: проверенная личность из `getUserInfo` → hooks того же запроса |
 | `auth/id-token.ts`, `auth/fingerprint.ts` | проверка ID-токена (JWKS, iss, aud, tid); HMAC IP/User-Agent |
 | `service.ts` | `authenticate` (сессия + свежая строка `users`), `accessStatus` (200/401/403), `revokeUserSessions` |
-| `roles-sync.ts`, `jobs.ts` | `roles.sync` через Graph-порт (`@crm/integrations/graph`), cron `*/15`; ставит/снимает `deactivated_at` |
+| `roles-sync.ts`, `jobs.ts` | `roles.sync` через Graph-порт (`context.ports.graph`), cron `*/15`; ставит/снимает `deactivated_at` |
+| `credentials-check.ts`, `jobs.ts` | `entra.credentials.check` (ежедневно 06:00 UTC): сроки `keyCredentials`/`passwordCredentials` `crm-staff` и `crm-worker` → строка `entra_credentials` в `ops_status` |
 | `auth/audit-events.ts` | события аудита входа: `identity.sign_in`, `identity.sign_out` (в `auth/create.ts`), `identity.roles_changed` |
 | `pii.ts` | PII-реестр identity, export/erase-хуки (erase → `privacy.anonymize_user`), кандидаты `staff.departed` |
 

@@ -1,25 +1,28 @@
-import type { z } from "zod";
 import { ConfigError, type ConfigIssue } from "../errors.ts";
 import type { LogLevel } from "../logger/levels.ts";
+import {
+  CLIENT_SECRET_VARIABLE,
+  resolveStaffAuth,
+  resolveWorkerGraph,
+  type StaffAuthConfig,
+  type WorkerGraphConfig,
+} from "./entra.ts";
 import { parseFrameAncestors } from "./frame-ancestors.ts";
+import { parseInto } from "./parse.ts";
 import {
   type AppEnv,
   type AppName,
   baseEnvSchema,
   DATABASE_URL_VARIABLE,
-  ENTRA_AUTHORITY,
-  type GraphAdapterKind,
-  KNOWN_PLACEHOLDER_AUTH_SECRETS,
   POOL_MAX,
   postgresUrl,
   publicEnvSchema,
   SECRET_VARIABLES,
-  staffAuthEnvSchema,
-  workerEnvSchema,
 } from "./schema.ts";
-import { type Env, resolveSecrets, withoutFailedSecrets } from "./secrets.ts";
+import { type Env, readUtf8, resolveSecrets, withoutFailedSecrets } from "./secrets.ts";
 
 export type { Env } from "./secrets.ts";
+export type { EntraClientCredential, StaffAuthConfig, WorkerGraphConfig } from "./entra.ts";
 
 /**
  * The app's own connection (S1.3 §5: one form for every environment). The URL carries the LOGIN role's password,
@@ -36,16 +39,6 @@ interface BaseConfig {
   readonly database: DatabaseConfig;
 }
 
-export interface StaffAuthConfig {
-  readonly secret: string;
-  readonly url: string;
-  readonly tenantId: string;
-  readonly clientId: string;
-  readonly clientSecret: string;
-  /** Without the tenant segment: Entra ID, or the local mock OIDC provider (APP_ENV=local only). */
-  readonly authority: string;
-}
-
 export interface StaffConfig extends BaseConfig {
   readonly app: "staff";
   /** Null only locally before Entra is configured; required in test and prod. */
@@ -59,8 +52,11 @@ export interface PublicConfig extends BaseConfig {
 
 export interface WorkerConfig extends BaseConfig {
   readonly app: "worker";
-  /** Graph adapter for `roles.sync`: the real one (S1.3) or the fixture directory (local only). */
-  readonly graphAdapter: GraphAdapterKind;
+  /**
+   * Graph access for `roles.sync` and `entra.credentials.check`: the real adapter with the `crm-worker` certificate,
+   * the fixture directory (local only), or null locally when Entra is not configured.
+   */
+  readonly graph: WorkerGraphConfig | null;
 }
 
 export interface MigrateConfig extends BaseConfig {
@@ -72,15 +68,6 @@ export interface ConfigByApp {
   public: PublicConfig;
   worker: WorkerConfig;
   migrate: MigrateConfig;
-}
-
-function parseInto<T>(schema: z.ZodType<T>, env: Env, issues: ConfigIssue[]): T | undefined {
-  const result = schema.safeParse(env);
-  if (result.success) return result.data;
-  for (const issue of result.error.issues) {
-    issues.push({ variable: String(issue.path[0] ?? "(env)"), message: issue.message });
-  }
-  return undefined;
 }
 
 function resolveDatabase(app: AppName, env: Env, issues: ConfigIssue[]): DatabaseConfig | undefined {
@@ -98,50 +85,6 @@ function resolveDatabase(app: AppName, env: Env, issues: ConfigIssue[]): Databas
   return { url: url.data, poolMax: POOL_MAX[app] };
 }
 
-function resolveStaffAuth(appEnv: AppEnv, env: Env, issues: ConfigIssue[]): StaffAuthConfig | null | undefined {
-  const parsed = parseInto(staffAuthEnvSchema, env, issues);
-  if (parsed === undefined) return undefined;
-  const values = {
-    BETTER_AUTH_SECRET: parsed.BETTER_AUTH_SECRET,
-    BETTER_AUTH_URL: parsed.BETTER_AUTH_URL,
-    ENTRA_TENANT_ID: parsed.ENTRA_TENANT_ID,
-    ENTRA_CLIENT_ID: parsed.ENTRA_CLIENT_ID,
-    ENTRA_CLIENT_SECRET: parsed.ENTRA_CLIENT_SECRET,
-  };
-  const missing = Object.entries(values)
-    .filter(([, value]) => value === undefined)
-    .map(([name]) => name);
-  const allMissing = missing.length === Object.keys(values).length;
-  if (appEnv === "local" && allMissing) return null;
-  if (missing.length > 0) {
-    const scope = appEnv === "local" ? "is required once any auth variable is set" : "is required";
-    issues.push({ variable: missing.join(", "), message: scope });
-    return undefined;
-  }
-  if (appEnv !== "local" && values.BETTER_AUTH_URL?.startsWith("https://") !== true) {
-    issues.push({ variable: "BETTER_AUTH_URL", message: "must use https outside APP_ENV=local" });
-    return undefined;
-  }
-  const authority = parsed.ENTRA_AUTHORITY ?? ENTRA_AUTHORITY;
-  // Invariant 8: a test sign-in provider exists only locally; test and prod always sign in through Entra ID.
-  if (appEnv !== "local" && authority !== ENTRA_AUTHORITY) {
-    issues.push({ variable: "ENTRA_AUTHORITY", message: `must be unset or ${ENTRA_AUTHORITY} outside APP_ENV=local` });
-    return undefined;
-  }
-  if (appEnv !== "local" && KNOWN_PLACEHOLDER_AUTH_SECRETS.includes(values.BETTER_AUTH_SECRET ?? "")) {
-    issues.push({ variable: "BETTER_AUTH_SECRET", message: "must not be a .env.example placeholder" });
-    return undefined;
-  }
-  return {
-    authority,
-    secret: values.BETTER_AUTH_SECRET ?? "",
-    url: values.BETTER_AUTH_URL ?? "",
-    tenantId: values.ENTRA_TENANT_ID ?? "",
-    clientId: values.ENTRA_CLIENT_ID ?? "",
-    clientSecret: values.ENTRA_CLIENT_SECRET ?? "",
-  };
-}
-
 /**
  * Reads and validates the environment for one app. Secrets may come from `<NAME>_FILE` (outside APP_ENV=local only
  * from there). Throws ConfigError listing every problem at once, so the process fails fast at startup instead of
@@ -150,20 +93,16 @@ function resolveStaffAuth(appEnv: AppEnv, env: Env, issues: ConfigIssue[]): Staf
 export function loadConfig<A extends AppName>(app: A, rawEnv: Env = process.env): ConfigByApp[A] {
   const secretIssues: ConfigIssue[] = [];
   const base = parseInto(baseEnvSchema, rawEnv, secretIssues);
-  const appEnv = base?.APP_ENV ?? "prod";
-  const secrets = resolveSecrets(rawEnv, SECRET_VARIABLES[app], appEnv, secretIssues);
+  const appEnv: AppEnv = base?.APP_ENV ?? "prod";
+  // The client secret exists only locally; outside local it is refused as a whole (config/entra.ts), not resolved.
+  const secretNames = SECRET_VARIABLES[app].filter((name) => appEnv === "local" || name !== CLIENT_SECRET_VARIABLE);
+  const secrets = resolveSecrets(rawEnv, secretNames, appEnv, secretIssues);
   const env = secrets.env;
 
   const issues: ConfigIssue[] = [];
   const database = resolveDatabase(app, env, issues);
-  const auth = app === "staff" ? resolveStaffAuth(appEnv, env, issues) : null;
-  let graphAdapter: GraphAdapterKind = "entra";
-  if (app === "worker") {
-    const parsed = parseInto(workerEnvSchema, env, issues);
-    if (parsed?.GRAPH_ADAPTER === "fake" && appEnv !== "local") {
-      issues.push({ variable: "GRAPH_ADAPTER", message: "fake is only allowed with APP_ENV=local" });
-    } else if (parsed !== undefined) graphAdapter = parsed.GRAPH_ADAPTER;
-  }
+  const auth = app === "staff" ? resolveStaffAuth(appEnv, env, rawEnv, issues, readUtf8) : null;
+  const graph = app === "worker" ? resolveWorkerGraph(appEnv, env, issues, readUtf8) : null;
 
   let frameAncestors: readonly string[] = [];
   if (app === "public") {
@@ -186,7 +125,7 @@ export function loadConfig<A extends AppName>(app: A, rawEnv: Env = process.env)
   const byApp: { [K in AppName]: () => ConfigByApp[K] } = {
     staff: () => ({ ...common, app: "staff", auth: auth ?? null }),
     public: () => ({ ...common, app: "public", frameAncestors }),
-    worker: () => ({ ...common, app: "worker", graphAdapter }),
+    worker: () => ({ ...common, app: "worker", graph: graph ?? null }),
     migrate: () => ({ ...common, app: "migrate" }),
   };
   // TypeScript cannot narrow a mapped lookup by a generic key; the map above is exhaustive per app.

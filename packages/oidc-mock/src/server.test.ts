@@ -99,4 +99,22 @@ describe("mock Entra ID provider", () => {
     });
     expect(other.status).toBe(400);
   });
+
+  it("separates the public issuer (behind Caddy) from the listen address", async () => {
+    const behindProxy = await startMockOidc({
+      clientSecret: "x",
+      redirectUris: [],
+      publicUrl: "https://oidc.localhost/",
+      listenHost: "127.0.0.1",
+    });
+    try {
+      const url = `http://127.0.0.1:${String(behindProxy.port)}/${behindProxy.tenantId}/v2.0/.well-known/openid-configuration`;
+      const discovery = (await (await fetch(url)).json()) as { issuer: string; token_endpoint: string };
+      expect(discovery.issuer).toBe(`https://oidc.localhost/${behindProxy.tenantId}/v2.0`);
+      expect(discovery.token_endpoint).toBe(`https://oidc.localhost/${behindProxy.tenantId}/oauth2/v2.0/token`);
+      expect(behindProxy.graphBaseUrl).toBe("https://oidc.localhost/graph");
+    } finally {
+      await behindProxy.stop();
+    }
+  });
 });

@@ -7,7 +7,7 @@ export type Env = Readonly<Record<string, string | undefined>>;
 /** Reads a secret file as UTF-8; injectable for tests. */
 export type SecretFileReader = (path: string) => string;
 
-const readUtf8: SecretFileReader = (path) => readFileSync(path, "utf8");
+export const readUtf8: SecretFileReader = (path) => readFileSync(path, "utf8");
 
 export interface ResolvedSecrets {
   /** `env` with every listed secret taken from its `<NAME>_FILE` when that form is used. */

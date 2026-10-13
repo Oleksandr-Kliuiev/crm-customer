@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createLogger } from "@crm/core/platform";
 import { createIdentityAuth, type IdentityAuth, type IdentityAuthSettings } from "@crm/core/identity";
 import { createDb, type DatabaseHandle } from "@crm/db";
+import { type ClientCertificatePem, loadClientCertificate } from "@crm/integrations/entra";
 import { startTestDatabase, type TestDatabase } from "@crm/db/testing";
 import { callbackUrl, type MockOidc, startMockOidc } from "@crm/oidc-mock";
 
@@ -23,10 +24,17 @@ export interface AuthHarness {
   stop(): Promise<void>;
 }
 
-export async function startAuthHarness(): Promise<AuthHarness> {
+/** With `certificate`, crm-staff authenticates with `private_key_jwt` (D24) instead of the local client secret. */
+export async function startAuthHarness(options: { certificate?: ClientCertificatePem } = {}): Promise<AuthHarness> {
+  const { certificate } = options;
   const [db, mock] = await Promise.all([
     startTestDatabase(),
-    startMockOidc({ clientSecret: CLIENT_SECRET, redirectUris: [callbackUrl(BASE_URL)] }),
+    startMockOidc({
+      ...(certificate === undefined
+        ? { clientSecret: CLIENT_SECRET }
+        : { clientCertificatePem: certificate.certificatePem }),
+      redirectUris: [callbackUrl(BASE_URL)],
+    }),
   ]);
   const logger = createLogger({ level: "silent", service: "staff" });
   const staff = createDb({ url: db.urls.staff, poolMax: 5 }, { applicationName: "crm-int-staff", logger });
@@ -37,7 +45,10 @@ export async function startAuthHarness(): Promise<AuthHarness> {
     baseUrl: BASE_URL,
     tenantId: mock.tenantId,
     clientId: mock.clientId,
-    clientSecret: CLIENT_SECRET,
+    credential:
+      certificate === undefined
+        ? { kind: "secret", clientSecret: CLIENT_SECRET }
+        : { kind: "certificate", certificate: loadClientCertificate(certificate) },
     authority: mock.authority,
   };
   return {

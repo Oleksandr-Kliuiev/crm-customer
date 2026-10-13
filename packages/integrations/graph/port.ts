@@ -1,11 +1,13 @@
 /**
  * Microsoft Graph port used by the worker (invariant 3: side effects and Graph calls only from apps/worker).
- * S1.2 needs one read: who is assigned which app role of the CRM enterprise application.
+ * Reads: who is assigned which app role of the CRM enterprise application (`roles.sync`), and when the credentials
+ * of an app registration expire (`entra.credentials.check`).
  *
- * Semantics of the real adapter (S1.3, `Application.Read.All` for `crm-worker`, docs/ops/entra-app-registration.md):
- * `GET /servicePrincipals/{id}?$select=appRoles` resolves app role ids to their `value` (Admin, Advisor, ...), then
- * `GET /servicePrincipals/{id}/appRoleAssignedTo` is read page by page (`@odata.nextLink`) to the end. A failed page
- * fails the whole call: a partial list must never be treated as complete, because missing assignments remove roles.
+ * Semantics of the real adapter (`adapter.ts`, `Application.Read.All` for `crm-worker`,
+ * docs/ops/entra-app-registration.md): `GET /servicePrincipals(appId='…')?$select=id,appRoles` resolves app role ids
+ * to their `value` (Admin, Advisor, ...), then `GET /servicePrincipals/{id}/appRoleAssignedTo` is read page by page
+ * (`@odata.nextLink`) to the end. A failed page fails the whole call: a partial list must never be treated as
+ * complete, because missing assignments remove roles.
  */
 export type PrincipalType = "User" | "Group" | "ServicePrincipal";
 
@@ -27,12 +29,36 @@ export interface AppRoleAssignmentSnapshot {
   readonly assignments: readonly AppRoleAssignment[];
 }
 
+export type AppCredentialKind = "certificate" | "secret";
+
+export interface AppCredential {
+  readonly kind: AppCredentialKind;
+  /** `keyId` of the credential (a GUID, no secret material). */
+  readonly keyId: string;
+  readonly endDateTime: Date;
+}
+
+export interface ApplicationCredentials {
+  readonly appId: string;
+  /** `keyCredentials` (certificates) and `passwordCredentials` (client secrets) of the registration. */
+  readonly credentials: readonly AppCredential[];
+}
+
 export interface GraphDirectoryPort {
   /** Throws GraphError on any failure (network, throttling after retries, permissions, malformed response). */
   listAppRoleAssignments(): Promise<AppRoleAssignmentSnapshot>;
+  /** `GET /applications(appId='…')?$select=keyCredentials,passwordCredentials`; throws GraphError. */
+  getApplicationCredentials(appId: string): Promise<ApplicationCredentials>;
 }
 
-export const GRAPH_ERROR_CODES = ["unavailable", "throttled", "forbidden", "invalid_response"] as const;
+export const GRAPH_ERROR_CODES = [
+  "unavailable",
+  "throttled",
+  "unauthorized",
+  "forbidden",
+  "not_found",
+  "invalid_response",
+] as const;
 export type GraphErrorCode = (typeof GRAPH_ERROR_CODES)[number];
 
 /** Typed failure of a Graph call. The message names the operation only, never directory data. */

@@ -2,7 +2,8 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import type { BetterAuthOptions } from "better-auth";
 import type { MicrosoftEntraIDProfile } from "better-auth/social-providers";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { type Logger, uuidv7 } from "../../platform/index.ts";
+import { createClientAssertionSigner } from "@crm/integrations/entra";
+import { type EntraClientCredential, type Logger, uuidv7 } from "../../platform/index.ts";
 import { ClaimsError } from "../claims.ts";
 import { identitySchema } from "../schema.ts";
 import { recordRolesChange, recordSignIn, storedRoles } from "./audit-events.ts";
@@ -26,8 +27,22 @@ export interface IdentityAuthSettings {
   readonly baseUrl: string;
   readonly tenantId: string;
   readonly clientId: string;
-  readonly clientSecret: string;
+  /** Certificate (`private_key_jwt`, D24) or, with APP_ENV=local only, a client secret (config enforces this). */
+  readonly credential: EntraClientCredential;
   readonly authority: string;
+}
+
+/**
+ * Better Auth's `clientSecret` or `clientAssertion` (mutually exclusive). The assertion comes from the project's
+ * signer (`x5t#S256` header, PS256), not Better Auth's built-in one, which sets only `kid` (feasibility §3.1).
+ */
+function clientAuthentication(credential: EntraClientCredential) {
+  if (credential.kind === "secret") return { clientSecret: credential.clientSecret };
+  const sign = createClientAssertionSigner(credential.certificate);
+  return {
+    clientAssertion: ({ clientId, tokenEndpoint }: { clientId: string; tokenEndpoint: string }) =>
+      sign({ clientId, tokenEndpoint }),
+  };
 }
 
 /** Fields only the server sets (backlog item 1): rejected from every user-input path of Better Auth. */
@@ -133,7 +148,7 @@ export function buildAuthOptions(settings: IdentityAuthSettings) {
     socialProviders: {
       microsoft: {
         clientId: settings.clientId,
-        clientSecret: settings.clientSecret,
+        ...clientAuthentication(settings.credential),
         tenantId: settings.tenantId,
         authority: settings.authority,
         disableDefaultScope: true,

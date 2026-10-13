@@ -11,6 +11,9 @@ playwright-report/
 test-results/
 .turbo/
 
+# Local data of `pnpm dev` (storage zones, dev certificates from tools/dev/entra-certs.sh)
+.data/
+
 # Client source documents stay local
 *.docx
 

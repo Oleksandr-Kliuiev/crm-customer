@@ -8,6 +8,7 @@ export type ClaimOverrides = Readonly<Record<string, unknown>>;
 export interface SigningKey {
   readonly kid: string;
   readonly privateKey: CryptoKey;
+  readonly publicKey: CryptoKey;
   readonly publicJwk: JWK;
 }
 
@@ -15,7 +16,38 @@ export async function createSigningKey(): Promise<SigningKey> {
   const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
   const kid = randomBytes(8).toString("hex");
   const publicJwk = { ...(await exportJWK(publicKey)), kid, alg: "RS256", use: "sig" };
-  return { kid, privateKey, publicJwk };
+  return { kid, privateKey, publicKey, publicJwk };
+}
+
+/** Audience of app-only Graph tokens (`https://graph.microsoft.com/.default`). */
+export const GRAPH_AUDIENCE = "https://graph.microsoft.com";
+export const GRAPH_APP_ROLE = "Application.Read.All";
+
+export interface AppTokenInput {
+  readonly issuer: string;
+  readonly tenantId: string;
+  readonly clientId: string;
+  readonly lifetimeSeconds: number;
+}
+
+/** App-only access token for Graph, shaped like Entra's v1 tokens for Graph (`appid`, `roles`, `tid`). */
+export function signAppToken(key: SigningKey, input: AppTokenInput): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  return new SignJWT({
+    aud: GRAPH_AUDIENCE,
+    iss: input.issuer,
+    tid: input.tenantId,
+    appid: input.clientId,
+    azp: input.clientId,
+    idtyp: "app",
+    roles: [GRAPH_APP_ROLE],
+    iat: now,
+    nbf: now,
+    exp: now + input.lifetimeSeconds,
+    uti: randomUUID().replaceAll("-", ""),
+  })
+    .setProtectedHeader({ alg: "RS256", kid: key.kid, typ: "JWT" })
+    .sign(key.privateKey);
 }
 
 /** Pairwise `sub` as Entra issues it: stable per user and application, different from `oid`. */

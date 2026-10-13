@@ -9,12 +9,14 @@ export {
   DATABASE_URL_VARIABLE,
   ENTRA_AUTHORITY,
   GRAPH_ADAPTERS,
+  GRAPH_BASE_URL,
   type GraphAdapterKind,
   POOL_MAX,
 } from "./config/schema.ts";
 export {
   type ConfigByApp,
   type DatabaseConfig,
+  type EntraClientCredential,
   type Env,
   loadConfig,
   type MigrateConfig,
@@ -22,6 +24,7 @@ export {
   type StaffAuthConfig,
   type StaffConfig,
   type WorkerConfig,
+  type WorkerGraphConfig,
 } from "./config/load.ts";
 export { parseFrameAncestors } from "./config/frame-ancestors.ts";
 export { requireSecrets } from "./config/secrets.ts";
@@ -59,6 +62,7 @@ export {
 } from "./user-context.ts";
 export {
   defineJob,
+  type IntegrationPorts,
   type JobContext,
   type JobDefinition,
   type JobMap,
@@ -66,6 +70,14 @@ export {
   TASK_NAME,
 } from "./jobs/define.ts";
 export { FAILED_JOB_KEEP_DAYS, purgeFailedJobs } from "./jobs/failed.ts";
+export {
+  OPS_STATUS_KEYS,
+  type OpsStatusKey,
+  type OpsStatusValue,
+  readOpsStatus,
+  writeOpsStatus,
+} from "./ops-status.ts";
+export { opsStatus } from "./schema.ts";
 export { jobs as platformJobs } from "./jobs.ts";
 export {
   type ErasureReport,

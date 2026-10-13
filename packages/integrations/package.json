@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./entra": "./entra/index.ts",
+    "./entra/testing": "./entra/testing.ts",
     "./graph": "./graph/index.ts",
     "./graph/dev-directory": "./graph/fixtures/dev-directory.ts"
   },
@@ -15,5 +17,8 @@
     "@types/node": "^24.19.2",
     "typescript": "~6.0.3",
     "vitest": "^5.0.3"
+  },
+  "dependencies": {
+    "jose": "^6.2.12"
   }
 }

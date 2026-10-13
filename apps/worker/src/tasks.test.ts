@@ -8,7 +8,7 @@ import { buildCronItems, buildTaskList, SanitizedJobError } from "./tasks.ts";
 
 const db = {} as NodePgDatabase;
 const logger = createLogger({ level: "silent", service: "test" });
-const deps = { logger, db };
+const deps = { logger, db, ports: { graph: null } };
 
 async function failureOf(task: Task | undefined): Promise<unknown> {
   if (task === undefined) throw new Error("task not registered");
@@ -79,7 +79,7 @@ describe("buildTaskList", () => {
         Promise.reject(new DomainError("conflict", "duplicate registration")),
       ),
     };
-    const tasks = buildTaskList([map], { logger: sinkLogger, db });
+    const tasks = buildTaskList([map], { logger: sinkLogger, db, ports: { graph: null } });
     const failure = await failureOf(tasks["demo.fail"]);
     expect(failure).toBeInstanceOf(SanitizedJobError);
     expect((failure as Error).message).toBe("Error");

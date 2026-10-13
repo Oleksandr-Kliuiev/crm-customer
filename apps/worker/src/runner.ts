@@ -33,7 +33,7 @@ export async function startWorker(config: WorkerConfig, logger: Logger): Promise
     { ...config.database, poolMax: concurrency + 1 },
     { applicationName: "crm-worker", logger },
   );
-  const jobs = moduleJobs(createPorts(config));
+  const jobs = moduleJobs(config);
   const runner = await run({
     pgPool: pool,
     schema: GRAPHILE_WORKER_SCHEMA,
@@ -44,7 +44,7 @@ export async function startWorker(config: WorkerConfig, logger: Logger): Promise
     parsedCronItems: buildCronItems(jobs),
     logger: toGraphileLogger(logger),
     // Handlers share this pool (S1-contracts §6), so their queries count towards `concurrency`.
-    taskList: buildTaskList(jobs, { logger, db: drizzle({ client: pool }) }),
+    taskList: buildTaskList(jobs, { logger, db: drizzle({ client: pool }), ports: createPorts(config) }),
   });
   let closing: Promise<void> | undefined;
   const closePool = () => (closing ??= pool.end());

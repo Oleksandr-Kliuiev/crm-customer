@@ -20,7 +20,16 @@ export {
 } from "./auth/options.ts";
 export { runInAuthScope } from "./auth/sign-in-scope.ts";
 export { ClaimsError, type ClaimsErrorCode, type EntraIdentity, identityFromClaims } from "./claims.ts";
-export { createIdentityJobs, type IdentityJobDeps, ROLES_SYNC_CRONTAB } from "./jobs.ts";
+export {
+  checkEntraCredentials,
+  CREDENTIAL_STATUSES,
+  type CredentialStatus,
+  credentialStatus,
+  type CredentialsReport,
+  type EntraRegistration,
+  type RegistrationReport,
+} from "./credentials-check.ts";
+export { createIdentityJobs, CREDENTIALS_CHECK_CRONTAB, type IdentityJobDeps, ROLES_SYNC_CRONTAB } from "./jobs.ts";
 export { anonymizedEmail, identityPii, listDeactivatedUserIds } from "./pii.ts";
 export { type Action, ACTIONS, assertCan, can, type Principal, rolesFor, startPath } from "./policy.ts";
 export { APP_ROLES, type AppRole, isAppRole, roleCode, rolesFromClaim } from "./roles.ts";

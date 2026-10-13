@@ -5,6 +5,20 @@
  */
 export const DEV_TENANT_ID = "6f1c2a3e-0d4b-4c5e-9a7f-1b2c3d4e5f60";
 export const DEV_CLIENT_ID = "3b9e7c1a-5f2d-4e8b-a6c4-0d1e2f3a4b5c";
+/** Dev counterpart of the `crm-worker` registration (app-only Graph, client credentials with a certificate). */
+export const DEV_WORKER_CLIENT_ID = "9d2f4b6a-1c3e-4a5b-8d7f-2e4c6a8b0d1f";
+
+/**
+ * App roles of the dev `crm-staff` registration (ids as Graph returns them in `appRoles` and `appRoleAssignedTo`).
+ * `LegacyRole` stands for a value the CRM does not know.
+ */
+export const DEV_APP_ROLES: readonly { readonly id: string; readonly value: string }[] = [
+  { id: "e0000000-0000-4000-8000-000000000001", value: "Admin" },
+  { id: "e0000000-0000-4000-8000-000000000002", value: "Advisor" },
+  { id: "e0000000-0000-4000-8000-000000000003", value: "Viewer" },
+  { id: "e0000000-0000-4000-8000-000000000004", value: "Jury" },
+  { id: "e0000000-0000-4000-8000-000000000005", value: "LegacyRole" },
+];
 
 export interface DevPersona {
   /** Stable key used by the mock sign-in page and tests. */

@@ -24,7 +24,7 @@ export function getIdentityAuth(): IdentityAuth {
     baseUrl: auth.url,
     tenantId: auth.tenantId,
     clientId: auth.clientId,
-    clientSecret: auth.clientSecret,
+    credential: auth.credential,
     authority: auth.authority,
   });
   return holder.__crmStaffAuth;
