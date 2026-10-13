@@ -27,7 +27,7 @@
 - pnpm workspaces по [conventions.md](../dev/conventions.md) §2; общие tsconfig, eslint и vitest в `packages/config`;
   eslint boundaries для модулей.
 - `apps/staff` и `apps/public` (Next.js, `output: "standalone"`): `/api/healthz` (без БД) и `/api/readyz` (ping БД);
-  заголовки и CSP по conventions §5; каркас i18n (`nn`, `en`).
+  заголовки и CSP по conventions §5; каркас i18n (`nb`, `en`); светлая/тёмная тема (системная + переключатель).
 - `apps/worker`: Graphile Worker, регистрация задач из модулей, тестовая задача `platform.ping`.
 - `packages/db`: клиент Drizzle, миграции, группы ролей и гранты по contracts §2, функции `queue.enqueue_public/staff`
   (contracts §3); миграции выполняются под `SET ROLE migrator`; bootstrap локальных LOGIN-ролей.

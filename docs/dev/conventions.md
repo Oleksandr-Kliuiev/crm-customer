@@ -15,7 +15,7 @@
 | Очередь | Graphile Worker | схему очереди мигрирует `job-migrate` |
 | Вход | Better Auth, провайдер Microsoft (Entra ID) | ADR D3; спайк в S1.2 |
 | Валидация | Zod | на всех границах |
-| i18n | next-intl | `nn` по умолчанию, `en` |
+| i18n | next-intl | `nb` (норвежский bokmål) по умолчанию, `en`; во всех интерфейсах, включая публичные формы |
 | Тесты | Vitest, Testcontainers, Playwright + axe | — |
 | Телеметрия | OpenTelemetry → Application Insights | выключена без connection string |
 
