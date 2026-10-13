@@ -15,13 +15,14 @@
   },
   "scripts": {
     "dev": "pnpm --fail-if-no-match --parallel --filter \"./apps/*\" run dev",
+    "typegen": "pnpm --fail-if-no-match --filter @crm/staff --filter @crm/public run typegen",
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "pnpm -r --parallel run typecheck && tsc -p tsconfig.json",
     "test:unit": "vitest run --project unit",
     "test:budget": "vitest run --project context-budget",
     "test:int": "vitest run --project integration",
     "test:e2e": "pnpm --filter @crm/staff --filter @crm/public run build && playwright test",
-    "check": "pnpm lint && pnpm typecheck && pnpm test:unit && pnpm test:budget",
+    "check": "pnpm typegen && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm test:budget",
     "db:migrate": "pnpm --fail-if-no-match --filter @crm/db run migrate"
   },
   "devDependencies": {

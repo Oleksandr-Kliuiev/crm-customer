@@ -12,13 +12,14 @@ WORKDIR /repo
 
 FROM pnpm AS build
 # Download every locked production package into the store: this layer is reused until the lockfile changes.
+# The devEngines Node runtime is a devDependency, so `--prod` never downloads it; the base image is the runtime.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN pnpm fetch --prod
 COPY . .
 # Production dependencies of the worker and its workspace packages only. `pnpm fetch` also links the other apps'
 # packages (Next.js, ...) into node_modules, so start from an empty one. Workspace packages stay outside
 # node_modules (symlinked), because Node does not strip types from files under node_modules.
-RUN rm -rf node_modules && pnpm install --frozen-lockfile --offline --prod --filter "@crm/worker..."
+RUN rm -rf node_modules && pnpm install --frozen-lockfile --offline --prod --no-runtime --filter "@crm/worker..."
 # Drop what the worker never loads: other apps and UI packages, tests and test helpers.
 RUN rm -rf apps/staff apps/public packages/ui packages/web packages/config tools \
   && find apps packages -type d \( -name __int__ -o -name test -o -name testing \) -prune -exec rm -rf {} + \

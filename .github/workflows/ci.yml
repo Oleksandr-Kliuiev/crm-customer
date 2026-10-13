@@ -30,6 +30,8 @@ jobs:
           cache: pnpm
       # Never let CI rewrite the lockfile (backlog item 9).
       - run: pnpm install --frozen-lockfile
+      # Next.js route types (next-env.d.ts, .next/types) are gitignored; typed lint rules need them (same as pnpm check).
+      - run: pnpm typegen
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test:unit

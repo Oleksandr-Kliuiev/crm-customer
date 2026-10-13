@@ -10,11 +10,11 @@ RUN npm install --global pnpm@11.11.0 && npm cache clean --force
 WORKDIR /repo
 
 FROM pnpm AS build
-# Download every locked package first: this layer is reused until the lockfile changes.
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-RUN pnpm fetch
 COPY . .
-RUN pnpm install --frozen-lockfile --offline --filter "@crm/public..."
+# The base image is the Node runtime: `--no-runtime` skips the devEngines Node download (package.json pins it for
+# developers only). `pnpm fetch` cannot skip it, so the store lives in a BuildKit cache mount instead of a layer.
+RUN --mount=type=cache,id=crm-pnpm-store,target=/pnpm/store \
+  pnpm install --frozen-lockfile --no-runtime --store-dir /pnpm/store --filter "@crm/public..."
 RUN pnpm --filter @crm/public run build
 
 FROM ${NODE_IMAGE} AS runtime

@@ -56,7 +56,8 @@
 | `docker compose up -d` | PostgreSQL 17 (127.0.0.1:5433), Azurite, Mailpit; до этого `cp .env.example .env` |
 | `pnpm db:migrate` | локальный bootstrap ролей, схема Graphile Worker, SQL-миграции; повторный запуск — no-op |
 | `pnpm dev` | staff (http://localhost:3000), public (http://localhost:3001), worker; переменные — из корневого `.env` |
-| `pnpm check` | lint, typecheck, unit, бюджет контекста |
+| `pnpm typegen` | типы маршрутов Next.js (`next-env.d.ts`, `.next/types`; в .gitignore) — нужны lint и typecheck |
+| `pnpm check` | typegen, lint, typecheck, unit, бюджет контекста |
 | `pnpm test:int` | интеграционные тесты (Testcontainers) |
 | `pnpm test:e2e` | Playwright |
 
