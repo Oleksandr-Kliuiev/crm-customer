@@ -7,6 +7,7 @@
 |---|---|---|
 | Правила для агентов, инварианты, команды | [../AGENTS.md](../AGENTS.md) | — |
 | Текущий этап S1: объём, проверки, точка остановки | [stages/S1-foundation.md](stages/S1-foundation.md) | — |
+| Контракты S1: схема, привилегии, очередь, сессии, маршруты | [stages/S1-contracts.md](stages/S1-contracts.md) | — |
 | Как писать код и тесты | [dev/conventions.md](dev/conventions.md) | — |
 | Требования клиента | [source/prosjektplan.md](source/prosjektplan.md) | `Prosjektplan CRM-system.docx` (бинарный исходник) |
 | Архитектура: стиль, Azure, доступ | [architecture.md](architecture.md) §1–§6 | — |

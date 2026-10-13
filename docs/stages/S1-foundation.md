@@ -5,6 +5,8 @@
 > Приёмка каждого чекпоинта: GPT-6.1 Sol `xhigh` + Claude Opus 5.5 `xhigh`.
 > Основа: [architecture.md](../architecture.md) §3–§8, §12–§14 · [conventions.md](../dev/conventions.md) ·
 > правила агентов — [AGENTS.md](../../AGENTS.md).
+> **Контракты (схема, привилегии, очередь, сессии, маршруты, соединения) — [S1-contracts.md](S1-contracts.md);
+> при расхождении действует он.**
 
 ## 1. Цель
 
@@ -28,22 +30,26 @@
 - `apps/staff` и `apps/public` (Next.js, `output: "standalone"`): `/api/healthz` (без БД) и `/api/readyz` (ping БД);
   заголовки и CSP по conventions §5; каркас i18n (`nn`, `en`).
 - `apps/worker`: Graphile Worker, регистрация задач из модулей, тестовая задача `platform.ping`.
-- `packages/db`: клиент Drizzle, миграции, группы ролей и базовые гранты; bootstrap локальных LOGIN-ролей.
-- `packages/core/src/platform`: config (Zod), logger, ошибки, UUIDv7, `withUserContext`.
+- `packages/db`: клиент Drizzle, миграции, группы ролей и гранты по contracts §2, функции `queue.enqueue_public/staff`
+  (contracts §3); миграции выполняются под `SET ROLE migrator`; bootstrap локальных LOGIN-ролей.
+- `packages/core/src/platform`: config (Zod), logger, ошибки, UUIDv7, `UserContext` и `withUserContext` (contracts §7),
+  редактирование токенов в телеметрии.
 - `docker-compose.yml`: PostgreSQL 17, Azurite, Mailpit; `.env.example`.
 - Dockerfile для трёх приложений: multi-stage, `node:24`, запуск не от root.
 - Тест бюджета контекста `tools/context-budget.test.ts` и его проверка на синтетическом файле в 701 строку.
 - `.github/workflows/ci.yml`: шаги conventions §11 без E2E и Bicep.
-- Спайки (time-box 2 ч, итог — в отчёт): Graphile Worker под ролью без DDL и `add_job` из `app_public`;
-  Drizzle + RLS через `set_config` в транзакции.
+- Спайки (time-box 2 ч, итог — в отчёт): Graphile Worker под ролью без DDL и `add_job` внутри SECURITY DEFINER
+  функции; Drizzle + RLS через `set_config` в транзакции.
 
 Проверки приёмки:
 
 - `pnpm install --frozen-lockfile && pnpm check` — зелёные.
 - `docker compose up -d && pnpm db:migrate && pnpm test:int` — зелёные, в том числе:
-  - задачу, поставленную `add_job` в транзакции под `app_public`, выполняет worker; при откате транзакции задачи нет;
+  - задачу `submission.process`, поставленную `queue.enqueue_public` в транзакции под `app_public`, выполняет worker;
+    при откате транзакции задачи нет; повтор с тем же ключом не создаёт вторую задачу;
+  - из `app_public` отклоняются: задача вне белого списка, payload с лишними полями, прямой вызов `graphile_worker.add_job`;
   - повторный `pnpm db:migrate` ничего не меняет;
-  - `app_public` не читает тестовую таблицу с персональными данными.
+  - `app_public` не читает таблицы `identity` и `audit_log`.
 - `pnpm dev`: `GET /api/healthz` → 200 у staff и public; `/api/readyz` → 503 при остановленной БД.
 - Интеграционный тест заголовков: staff — `frame-ancestors 'none'`, public — значение `PUBLIC_FRAME_ANCESTORS`.
 - Образы трёх приложений собираются и запускаются не от root.
@@ -54,19 +60,20 @@
 Сделать:
 
 - **Первым делом — спайк** Better Auth + Entra ID (time-box 3 ч): single-tenant через `tenantId`; claim `roles` →
-  поле пользователя при каждом входе; вход B2B-гостя; отзыв сессий; идентификация по `oid` + `tid`.
+  поле пользователя при каждом входе (`overrideUserInfoOnSignIn`); вход B2B-гостя, распознавание гостя (optional claim
+  `acct`), наличие claim `email` у гостей с одноразовым кодом; отзыв сессий; выход из Entra; переименование моделей
+  в `users`/`sessions`/`accounts`/`verifications`; идентификация по `oid` + `tid`.
   Не проходит → остановиться и вынести на гейт (запасной вариант D3 — Easy Auth).
-- Модуль `identity`: таблицы Better Auth; пользователь расширен полями `entra_oid`, `tenant_id`, `roles`, `is_guest`,
-  `active`, `last_login_at`; сессии в БД сроком ≤ 10 ч; страница «нет доступа» для пользователя без ролей; выход;
-  отзыв сессий администратором.
+- Модуль `identity` по contracts §1.1 и §4: сессии 8 ч без продления, роли и `active` из БД на каждом запросе,
+  задача `roles.sync` (Graph через fake-адаптер локально), страница «нет доступа», выход, отзыв сессий администратором.
 - `requireUser()`, `can()` и `assertCan()`; политика S1 по матрице ниже.
-- Модуль `audit`: `audit_log` (append-only: только INSERT для ролей приложений + триггер против UPDATE/DELETE);
-  события — вход, выход, отказ в доступе, изменение ролей по claim, отзыв сессий.
-- Схема ядра без сервисов и UI (они в S2): `crm` — `organizations`, `persons`, `affiliations`, `labels`;
-  `activity` — `activities` (append-only).
-- Модуль `privacy`: `consents`, `retention_rules`; интерфейсы PII-реестра и хуков export/erase;
-  тест полноты реестра для `persons`.
-- RLS: каркас политик на таблице-образце (таблицы жюри появятся в S3).
+- Модуль `audit` по contracts §1.2: события — вход, выход, отказ в доступе, изменение ролей, отзыв сессий;
+  `audit.purge_before`.
+- Модуль `privacy` по contracts §1.3: `retention_rules`, `erasure_log`, интерфейсы PII-реестра и хуков export/erase,
+  реализация для `identity`, тест полноты реестра. Таблицы `crm`, `activity`, `consents` — в S2.
+- RLS: каркас `withUserContext`; проверка на таблице-образце, создаваемой интеграционным тестом.
+- Тест маршрутов: перечисляет route handlers и server actions staff; всё вне contracts §5 обязано вызывать `requireUser()`.
+- CI: добавить шаг E2E smoke.
 - Страницы staff: дашборд-заглушка; `/admin/users` (пользователи и роли из Entra — только чтение, отзыв сессий);
   `/admin/audit` (журнал с фильтрами); стартовая «Мои назначения» для Jury (заглушка).
 - E2E-вход по conventions §10.
@@ -85,9 +92,11 @@
 
 - Unit: маппинг claim → роли (нет ролей → «нет доступа»; неизвестные игнорируются; несколько ролей);
   матрица политик полностью.
-- Интеграционные: `app_staff` не может UPDATE/DELETE `audit_log` и `activities`; `app_public` не читает `persons`,
-  `organizations`, таблицы пользователей и сессий; контекст `withUserContext` не протекает между транзакциями
-  при пуле из одного соединения; RLS-образец работает.
+- Интеграционные: привилегии по матрице contracts §2 (включая запрет UPDATE/DELETE `audit_log` и чтение журнала
+  `app_staff`); контекст `withUserContext` не протекает между транзакциями при пуле из одного соединения;
+  RLS-образец работает; тест маршрутов проходит.
+- Сессии (contracts §4): старый cookie после отзыва → 401; сессия старше 8 ч при непрерывной активности → 401;
+  снятие роли через `roles.sync` → 403 в течение одного цикла.
 - E2E: без входа — редирект на вход; Admin открывает `/admin/audit`; Advisor и Viewer получают 403 на admin-страницах;
   Jury видит только свою стартовую; вход, выход и отзыв сессий попадают в журнал.
 - Ручная проверка (в отчёте): реальный вход через Entra для каждой роли и для гостя.
@@ -101,20 +110,25 @@
   Container Apps Environment — workload profiles, только Consumption, без private endpoints и planned maintenance.
   PostgreSQL — private access и только Entra-аутентификация; geo-redundant backup — по решению D11.
   Managed identities с минимальными назначениями ролей.
-- Bootstrap БД в Azure: LOGIN-принципалы managed identity → группы ролей; выполняется один раз
-  под Entra-администратором PostgreSQL.
-- `job-migrate`: миграции Drizzle и схема Graphile Worker под ролью `migrator`.
+- Bootstrap БД в Azure по contracts §6: `id-migrate` — Entra-администратор сервера (Bicep); `job-migrate` внутри VNet
+  идемпотентно создаёт принципалы, выдаёт группы ролей, мигрирует Drizzle и Graphile Worker под `SET ROLE migrator`.
+- Соединения по contracts §6: callback токена Entra, размеры пулов, worker без PgBouncer.
+- Storage и Key Vault — сетевая модель и роли из [architecture.md](../architecture.md) §5 (публичная конечная точка,
+  без shared key, user-delegation SAS, роли на уровне контейнеров и секретов).
+- Тестовая среда: workflow запуска/остановки PostgreSQL по расписанию, cron-скейлер KEDA для worker (architecture §13).
 - `.github/workflows/deploy.yml`: OIDC-федерация в Azure; образы → ACR → `job-migrate` → новые ревизии;
   test — автоматически из main, prod — после ручного подтверждения.
 - OpenTelemetry → Application Insights во всех трёх приложениях.
 - `docs/ops/client-it-checklist.md` — что делает ИТ клиента: регистрация приложения, app roles, «Assignment required»,
   назначение пользователей и гостей, DNS для `crm.` и `skjema.`, права разработчика в Azure,
-  запрос доступа к Norway West, проверка квоты PostgreSQL в Norway East.
+  запрос доступа к Norway West, проверка квоты PostgreSQL в Norway East, фактическая политика MFA для приложения,
+  ротация секрета клиента Entra (не реже раза в 24 мес.), проверка geo-backup на Burstable (D11).
 
 Проверки приёмки:
 
 - CI: `az bicep build` всех шаблонов; `what-if` на test resource group без неожиданных изменений.
-- Тестовая среда: три приложения и job работают; вход через Entra тестовыми пользователями клиента;
+- Тестовая среда, начиная с полностью остановленной (БД остановлена, приложения на нуле): workflow запуска поднимает
+  БД, поставленная задача выполняется worker'ом; три приложения и job работают; вход через Entra тестовыми пользователями клиента;
   задача проходит через worker; трассировки видны в Application Insights.
 - В репозитории нет секретов (secret scanning); доступ GitHub → Azure — только через федерацию.
 - Ресурсы и SKU соответствуют [feasibility.md](../feasibility.md) §5: нет Dedicated-профилей и private endpoints у среды.

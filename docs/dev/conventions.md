@@ -76,7 +76,8 @@ packages/core/src/<модуль>/
 
 ## 5. Доступ и безопасность в коде
 
-- staff: каждое server action и route handler начинается с `requireUser()` и `assertCan(user, action, resource)`.
+- staff: каждое server action и route handler начинается с `requireUser()` и `assertCan(user, action, resource)`;
+  исключения — только список из `docs/stages/S1-contracts.md` §5, это проверяет тест маршрутов.
 - Политики — чистые функции без I/O; тесты покрывают полную матрицу «роль × действие».
 - Входные данные — Zod на границе: actions, route handlers, вебхуки, payload задач.
 - Вебхуки: проверка подписи до записи в `inbound_webhooks`; 2xx — только после записи.
@@ -96,10 +97,12 @@ packages/core/src/<модуль>/
 
 ## 7. Фоновые задачи
 
-- Постановка — `add_job` в той же транзакции, что и бизнес-изменение.
+- Постановка — в той же транзакции, что и бизнес-изменение, только через `queue.enqueue_public/staff`
+  (белые списки задач); прямой `add_job` — только у worker.
 - Обработчики идемпотентны; `job_key` — для дедупликации и перепланирования; `max_attempts` задаётся явно.
 - Обработчик тонкий: разбор payload (Zod) → вызов сервиса модуля.
-- Внешние вызовы — только в worker, с таймаутом на каждый вызов.
+- Внешние вызовы — только в worker, с таймаутом; каждый внешний эффект оформляется через `outbound_operations`
+  (architecture §10.10): повтор не отправляет второй раз, исход `uncertain` уходит на сверку.
 
 ## 8. Интеграции
 
@@ -134,7 +137,7 @@ packages/core/src/<модуль>/
 ## 11. Git и CI
 
 - Маленькие ветки и PR по чекпоинтам (`s1.1/<кратко>`); коммиты — на английском, без секретов.
-- CI на PR: install (frozen) → lint → typecheck → unit → бюджет контекста → интеграционные → E2E (smoke) →
+- CI на PR: install (frozen) → lint → typecheck → unit → бюджет контекста → интеграционные → E2E smoke (с S1.2) →
   `bicep build` (с S1.3).
 - main → образы → test автоматически; prod — ручное подтверждение environment.
 
