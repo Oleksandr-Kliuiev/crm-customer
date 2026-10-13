@@ -161,6 +161,10 @@ describe("loadConfig", () => {
   it("uses the fake Graph adapter only locally", () => {
     const local = { ...localBase, DATABASE_URL_WORKER: "postgres://w:pw@localhost/crm" };
     expect(loadConfig("worker", local).graph).toBeNull();
+    expect(loadConfig("worker", { ...local, ENTRA_TENANT_ID: "6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f" }).graph).toBeNull();
+    expect(issuesOf(() => loadConfig("worker", { ...local, ENTRA_WORKER_CLIENT_ID: "9d2f4b6a-1c3e-4a5b-8d7f-2e4c6a8b0d1f" }))).toEqual([
+      "ENTRA_TENANT_ID, ENTRA_STAFF_CLIENT_ID, ENTRA_WORKER_CERT_FILE, ENTRA_WORKER_KEY_FILE",
+    ]);
     expect(loadConfig("worker", { ...local, GRAPH_ADAPTER: "fake" }).graph).toEqual({ adapter: "fake" });
     expect(issuesOf(() => loadConfig("worker", { ...prodBase, GRAPH_ADAPTER: "fake" }))).toEqual(["GRAPH_ADAPTER"]);
   });

@@ -186,7 +186,8 @@ export function resolveStaffAuth(
 
 /**
  * Worker Graph access (S1.3 §5). `fake` only locally. `entra` needs the tenant, both client ids and the `crm-worker`
- * certificate; locally, when none of them is set, the result is null (roles.sync then fails with a clear error).
+ * certificate; locally, when none of the worker-only variables (both client ids, certificate and key) is set, the
+ * result is null (roles.sync then fails with a clear error) — the shared ENTRA_TENANT_ID alone does not count.
  */
 export function resolveWorkerGraph(
   appEnv: AppEnv,
@@ -212,7 +213,11 @@ export function resolveWorkerGraph(
     .filter(([, value]) => value === undefined)
     .map(([name]) => name);
   if (certificate === null) missing.push("ENTRA_WORKER_CERT_FILE, ENTRA_WORKER_KEY_FILE");
-  if (appEnv === "local" && missing.length === Object.keys(values).length + 1) return null;
+  // ENTRA_TENANT_ID is shared with staff sign-in in the root .env, so only worker-only variables decide
+  // whether Graph is configured locally at all.
+  const workerOnlyUnset =
+    values.ENTRA_STAFF_CLIENT_ID === undefined && values.ENTRA_WORKER_CLIENT_ID === undefined && certificate === null;
+  if (appEnv === "local" && workerOnlyUnset) return null;
   if (missing.length > 0) {
     issues.push({ variable: missing.join(", "), message: "is required for GRAPH_ADAPTER=entra" });
     return undefined;
