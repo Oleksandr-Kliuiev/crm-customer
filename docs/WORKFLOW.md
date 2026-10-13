@@ -6,7 +6,7 @@
 | Роль | Модель | Effort |
 |---|---|---|
 | Оркестрация и коммуникация | GPT-6.1 Sol | `medium` |
-| Разработка и согласование архитектуры | GPT-6 Astra + Claude Fable 5.1 | `xhigh` |
+| Ревью архитектуры (консультативно, по запросу пользователя) | GPT-6 Astra + Claude Fable 5.1 | `xhigh` |
 | Реализация | Claude Opus 5.5 | `medium` |
 | Независимая приёмка чекпоинтов | GPT-6.1 Sol + Claude Opus 5.5 | `xhigh` |
 
@@ -14,8 +14,8 @@
 
 | Стадия | Артефакт | Гейт | Статус |
 |---|---|---|---|
-| S0. Архитектура, выполнимость и пакет S1 | [architecture.md](architecture.md), [feasibility.md](feasibility.md) v0.1, [dev/conventions.md](dev/conventions.md), [stages/S1-foundation.md](stages/S1-foundation.md), [AGENTS.md](../AGENTS.md), [CLAUDE.md](../CLAUDE.md) | одобрение Astra `xhigh` + Fable `xhigh` одного и того же артефакта | Черновик подготовлен Claude Opus 5.5 по прямому запросу пользователя (2026-10-12). **Гейт не проводился**; черновик не является архитектурным одобрением |
-| S1. Платформа и фундамент (WP0 + WP1): чекпоинты S1.1, S1.2, S1.3 | [stages/S1-foundation.md](stages/S1-foundation.md) | S0 одобрена; приёмка Sol + Opus `xhigh` на каждом чекпоинте | не начато |
+| S0. Архитектура, выполнимость и пакет S1 | [architecture.md](architecture.md), [feasibility.md](feasibility.md) v0.1, [dev/conventions.md](dev/conventions.md), [stages/S1-foundation.md](stages/S1-foundation.md), [AGENTS.md](../AGENTS.md), [CLAUDE.md](../CLAUDE.md) | решение пользователя | **Архитектура утверждена пользователем 2026-10-13.** Независимое ревью (Astra и Fable, `xhigh`) проведено; по прямому указанию пользователя гейт не блокирует разработку, замечания перенесены в [backlog.md](backlog.md). Контракты этапов не блокируют и уточняются в ходе работы |
+| S1. Платформа и фундамент (WP0 + WP1): чекпоинты S1.1, S1.2, S1.3 | [stages/S1-foundation.md](stages/S1-foundation.md) | приёмка Sol + Opus `xhigh` на каждом чекпоинте | в работе |
 | S2. Ядро CRM, формы, мероприятия, базовая почта (WP2–WP4, MVP) | — | приёмка Sol + Opus `xhigh` | не начато |
 | S3. Заявки, канбан, оценка, ИИ (WP6) | — | приёмка Sol + Opus `xhigh` | не начато |
 | S4. Бронирование и подписание (WP5) | — | архитектурный гейт по варианту бронирования + приёмка | не начато |

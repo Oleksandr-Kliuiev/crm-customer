@@ -1,7 +1,7 @@
 # S1. Контракты реализации
 
-> Авторитетное приложение к [S1-foundation.md](S1-foundation.md). При расхождении с другими документами
-> для S1 действует этот файл; расхождение — дефект документации, о нём сообщают в отчёте.
+> Рабочее приложение к [S1-foundation.md](S1-foundation.md): ориентир, а не блокирующая спецификация.
+> Отклонения допустимы, если они обоснованы и отражены в отчёте; открытые вопросы — [backlog.md](../backlog.md).
 
 ## 1. Объём схемы S1
 
@@ -12,7 +12,7 @@
 
 | Таблица | Модель Better Auth | Ключевые поля и ограничения |
 |---|---|---|
-| `users` | `user` | `id uuid PK`; `entra_oid uuid NOT NULL`; `tenant_id uuid NOT NULL`; `UNIQUE (tenant_id, entra_oid)`; `email text NULL` (у гостей может отсутствовать); `display_name text NOT NULL`; `roles text[] NOT NULL DEFAULT '{}'` с `CHECK (roles <@ ARRAY['Admin','Advisor','Viewer','Jury'])`; `is_guest boolean NOT NULL`; `active boolean NOT NULL DEFAULT true`; `roles_synced_at timestamptz NOT NULL`; `last_login_at timestamptz`; `created_at`, `updated_at` |
+| `users` | `user` | `id uuid PK`; `entra_oid uuid NOT NULL`; `tenant_id uuid NOT NULL`; `UNIQUE (tenant_id, entra_oid)`; `email text NOT NULL` (см. уточнения ниже); `display_name text NOT NULL`; `roles text[] NOT NULL DEFAULT '{}'` с `CHECK (roles <@ ARRAY['Admin','Advisor','Viewer','Jury'])`; `is_guest boolean NOT NULL`; `active boolean NOT NULL DEFAULT true`; `roles_synced_at timestamptz NOT NULL`; `last_login_at timestamptz`; `created_at`, `updated_at` |
 | `sessions` | `session` | `id`, `user_id → users ON DELETE CASCADE`, `token` (уникален), `expires_at` (абсолютный, см. §4), `created_at`, `ip_hash`, `user_agent_hash` |
 | `accounts` | `account` | связь с провайдером `microsoft`; токены провайдера не хранятся (scopes только `openid profile email`) |
 | `verifications` | `verification` | служебная таблица библиотеки |
