@@ -1,0 +1,146 @@
+# Инженерные соглашения
+
+> Действуют для всех этапов. Бриф этапа может сужать их, но не ослаблять. Изменение соглашений — через
+> архитектурный гейт ([WORKFLOW.md](../WORKFLOW.md)). Архитектура: [architecture.md](../architecture.md).
+
+## 1. Стек
+
+| Область | Выбор | Примечание |
+|---|---|---|
+| Runtime | Node.js 24 LTS | `.nvmrc`, `engines`, образы `node:24-*`; нечётные версии Node не использовать |
+| Пакеты | pnpm 11, workspaces | поле `packageManager`; в CI — `--frozen-lockfile` |
+| Язык | TypeScript strict | плюс `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` |
+| Веб | Next.js App Router, React, Tailwind, shadcn/ui | `output: "standalone"`; актуальная стабильная версия фиксируется в S1.1 |
+| БД | PostgreSQL 17 (локально тот же мажор, что в Azure), Drizzle ORM + drizzle-kit | SQL-миграции в git |
+| Очередь | Graphile Worker | схему очереди мигрирует `job-migrate` |
+| Вход | Better Auth, провайдер Microsoft (Entra ID) | ADR D3; спайк в S1.2 |
+| Валидация | Zod | на всех границах |
+| i18n | next-intl | `nn` по умолчанию, `en` |
+| Тесты | Vitest, Testcontainers, Playwright + axe | — |
+| Телеметрия | OpenTelemetry → Application Insights | выключена без connection string |
+
+Версии фиксируются lockfile в S1.1. Мажорные обновления — отдельной задачей с прогоном всех проверок.
+
+## 2. Структура репозитория
+
+```text
+apps/
+  staff/        Next.js: рабочее место (app/(staff)/<модуль>/…), server actions, e2e/
+  public/       Next.js: публичные страницы, вебхуки, e2e/
+  worker/       Node.js: запуск Graphile Worker, регистрация задач модулей, cron
+packages/
+  core/src/
+    platform/   config, logger, ошибки, UUIDv7, withUserContext, очередь, файлы
+    <модуль>/   доменные модули (architecture §7)
+  db/           клиент Drizzle, migrations/, bootstrap ролей для окружений
+  integrations/ <сервис>/port.ts, adapter.ts, fake.ts, fixtures/
+  ui/           компоненты shadcn/ui, общий рендер форм
+  emails/       layout писем (React Email)
+  config/       общие tsconfig, eslint, vitest
+infra/          Bicep: modules/, main.bicep, test.bicepparam, prod.bicepparam
+tools/          тест бюджета контекста, служебные скрипты
+docs/           архитектура, соглашения, брифы этапов, ops
+```
+
+## 3. Анатомия модуля
+
+```text
+packages/core/src/<модуль>/
+  index.ts     публичный API модуля: сервисы, типы, политики (узкий, без реэкспорта всего подряд)
+  schema.ts    таблицы Drizzle модуля
+  service.ts   сценарии; при росте — service/<сценарий>.ts
+  policy.ts    правила доступа: can(user, action, resource)
+  pii.ts       реестр персональных полей модуля
+  events.ts    доменные события → activities
+  jobs.ts      обработчики задач (тонкие, вызывают service)
+  *.test.ts    unit-тесты рядом с кодом
+  __int__/     интеграционные тесты модуля
+```
+
+- Импорт другого модуля — только из его `index.ts` (eslint boundaries); циклы запрещены.
+- Модуль не пишет в чужие таблицы; чужие данные читает через сервис владельца.
+- Общий код — в `platform`, а не в «utils» внутри модулей.
+- UI модуля — `apps/staff/app/(staff)/<модуль>/`; страницы и actions вызывают сервисы, а не SQL.
+
+## 4. База данных и миграции
+
+- Таблицы — `snake_case`, множественное число; PK `id uuid` (UUIDv7 генерирует приложение);
+  `created_at`, `updated_at` — `timestamptz`; у изменяемых агрегатов — `version integer` для оптимистичной блокировки.
+- Миграции: `drizzle-kit generate` → ревью SQL → commit. Роли, гранты, RLS, триггеры — ручные SQL-миграции
+  в той же последовательности.
+- expand/contract: удаление и переименование колонок — минимум в два релиза.
+- Группы ролей (`app_public`, `app_staff`, `app_worker`, `migrator`) и гранты — в миграциях.
+  LOGIN-принципалы (managed identity в Azure, пароли локально) — в bootstrap окружения, не в миграциях.
+- RLS: контекст пользователя задаёт только `withUserContext(tx, user)` через `set_config(…, true)` внутри транзакции.
+- Расширения (`pg_trgm`, `unaccent`) включаются миграцией; в Azure они должны быть в allowlist `azure.extensions`.
+
+## 5. Доступ и безопасность в коде
+
+- staff: каждое server action и route handler начинается с `requireUser()` и `assertCan(user, action, resource)`.
+- Политики — чистые функции без I/O; тесты покрывают полную матрицу «роль × действие».
+- Входные данные — Zod на границе: actions, route handlers, вебхуки, payload задач.
+- Вебхуки: проверка подписи до записи в `inbound_webhooks`; 2xx — только после записи.
+- Заголовки: CSP (staff — `frame-ancestors 'none'`, public — из `PUBLIC_FRAME_ANCESTORS`), HSTS, `nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, минимальная `Permissions-Policy`.
+- Файлы отдаются только через короткоживущие SAS с `Content-Disposition: attachment`.
+- Логи — структурированный JSON с correlation id; персональные данные — только идентификаторами;
+  тела форм и вебхуков не логируются.
+- Ошибки: доменные — типизированные (`DomainError` с кодом); неожиданные — в лог с correlation id,
+  пользователю — общий текст.
+
+## 6. Конфигурация
+
+- Конфигурация читается одним модулем `platform/config` (Zod); при невалидной конфигурации приложение не стартует.
+- Контракт переменных — в брифе этапа. `.env.example` — в git; `.env`, `.env.*` — в `.gitignore`.
+- В Azure: секреты — ссылки Key Vault в секретах Container Apps; доступ к ресурсам — managed identity (`AZURE_CLIENT_ID`).
+
+## 7. Фоновые задачи
+
+- Постановка — `add_job` в той же транзакции, что и бизнес-изменение.
+- Обработчики идемпотентны; `job_key` — для дедупликации и перепланирования; `max_attempts` задаётся явно.
+- Обработчик тонкий: разбор payload (Zod) → вызов сервиса модуля.
+- Внешние вызовы — только в worker, с таймаутом на каждый вызов.
+
+## 8. Интеграции
+
+- `packages/integrations/<сервис>/`: `port.ts` (интерфейс), `adapter.ts` (реальный), `fake.ts` (тесты и локальная
+  среда), `fixtures/` (записанные ответы).
+- SDK внешних сервисов импортируются только в `adapter.ts`.
+- Контрактные тесты адаптера — по fixtures; проверка на живых сервисах — вручную по чек-листу этапа.
+
+## 9. UI
+
+- Компоненты — `packages/ui` (shadcn/ui), стили — Tailwind.
+- Все строки — через next-intl; ключи сгруппированы по модулям.
+- Server Components по умолчанию; client components — только для интерактивности.
+- Доступность: семантическая разметка, подписи полей, видимый фокус, контраст; на публичных страницах
+  axe в E2E — без нарушений уровня serious и critical.
+
+## 10. Тестирование
+
+| Уровень | Инструмент | Что покрывает | Где |
+|---|---|---|---|
+| Unit | Vitest | доменная логика, политики, маппинг, валидация | рядом с кодом |
+| Интеграционные | Vitest + Testcontainers (PostgreSQL 17) | сервисы с БД, миграции, гранты, RLS, задачи | `__int__/` модулей, `apps/*/test/int` |
+| E2E | Playwright + axe | ключевые сценарии по ролям | `apps/staff/e2e`, `apps/public/e2e` |
+| Контрактные | Vitest + fixtures | адаптеры интеграций | `packages/integrations/*` |
+| Бюджет контекста | Vitest | файлы ≤ 700 строк | `tools/context-budget.test.ts` |
+
+- Тесты группируются по поведению и сценарию; общие фикстуры — в маленьких support-модулях.
+- Вход в E2E — тест-хелпер, создающий сессию для сид-пользователя. Если без кода в приложении не получается —
+  тестовый провайдер только в test-сборке и тест, что в prod он выключен.
+- Нестабильные тесты не маскируются ретраями; падающий тест — дефект.
+
+## 11. Git и CI
+
+- Маленькие ветки и PR по чекпоинтам (`s1.1/<кратко>`); коммиты — на английском, без секретов.
+- CI на PR: install (frozen) → lint → typecheck → unit → бюджет контекста → интеграционные → E2E (smoke) →
+  `bicep build` (с S1.3).
+- main → образы → test автоматически; prod — ручное подтверждение environment.
+
+## 12. Definition of done для чекпоинта
+
+- Все проверки из брифа зелёные локально и в CI; отчёт содержит команды и результаты.
+- Новые модули и входные точки отражены в `docs/AI_CONTEXT_MAP.md`; сложные области имеют локальный AGENTS.md.
+- Нет файлов длиннее 700 строк, отключённых тестов и TODO без задачи.
+- Изменения контрактов и архитектуры не вносятся молча: в отчёте они выделены как решения для гейта.
