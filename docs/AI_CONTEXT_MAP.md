@@ -10,7 +10,7 @@ S1.1: монорепозиторий, платформа, очередь, при
 | Правила для агентов, инварианты, команды | [../AGENTS.md](../AGENTS.md) | — |
 | Этап S1: объём, статус чекпоинтов, оценка | [stages/S1-foundation.md](stages/S1-foundation.md) | — |
 | Чекпоинт S1.3: S1.3a — удаление Azure, конфигурация, сертификаты Entra, файлы и сканирование; S1.3b — локальный production-like стек, копии, выкатка, проверки | [stages/S1.3-local-prod.md](stages/S1.3-local-prod.md) | — |
-| Чекпоинт S1.4: VPS Hostinger, выкатка из CI, внешние копии, мониторинг, Entra в тенанте клиента | [stages/S1.4-hostinger.md](stages/S1.4-hostinger.md) | — |
+| Чекпоинт S1.4: стенд на общем KVM 2, общий edge Caddy, выкатка из CI, копии на сервере, Entra стенда; условия реальных данных | [stages/S1.4-hostinger.md](stages/S1.4-hostinger.md) | — |
 | Контракты S1: схема, привилегии, очередь, сессии, маршруты | [stages/S1-contracts.md](stages/S1-contracts.md) | — |
 | Открытые технические вопросы | [backlog.md](backlog.md) | — |
 | Как писать код и тесты | [dev/conventions.md](dev/conventions.md) | — |
