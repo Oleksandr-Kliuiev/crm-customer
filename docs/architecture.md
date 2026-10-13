@@ -197,7 +197,7 @@ Prod и test — одинаковая топология (test — минима�
 
 Формы, регистрация, опросы, бронирование, отписка/настройки рассылок, вебхуки провайдеров подписания и e-mail. Защита:
 капча (Friendly Captcha — EU-провайдер; Cloudflare Turnstile — только с задокументированным основанием передачи в США), rate limit, Zod-валидация, лимиты размера/типа файлов,
-CSP `frame-ancestors` только для доменов Squarespace клиента, подписанные HMAC-токены с истечением для ссылок
+CSP `frame-ancestors` только для доменов сайта клиента и редактора Squarespace (`https://<site>.squarespace.com`), подписанные HMAC-токены с истечением для ссылок
 из писем (опрос, отмена бронирования, отписка).
 
 Внутри iframe на Squarespace cookie домена `skjema.<домен>` браузеры блокируют как сторонние, поэтому `ca-public`
@@ -208,9 +208,9 @@ CSP `frame-ancestors` только для доменов Squarespace клиен�
 
 | Модуль | Отвечает за | Таблицы | Зависит от |
 |---|---|---|---|
-| `identity` | пользователи, сессии, роли, гости | `users`, `sessions`, `accounts`, `verifications` | Entra ID |
-| `crm` | компании, персоны, связи, измерения (отрасль, коммуна, фаза), сегменты, дубликаты, Brreg | `organizations`, `persons`, `affiliations`, `labels`, `segments` | `brreg` |
-| `activity` | лента истории, заметки, задачи | `activities`, `notes`, `tasks` | события всех модулей |
+| `identity` | пользователи, сессии, роли, гости, персональные настройки и черновики | `users` (+ `locale`), `sessions`, `accounts`, `verifications`, `user_preferences` (виды, клавиши, избранное, недавние), `user_drafts` (черновики заметок и писем; PII-реестр, удаление через 30 дней) | Entra ID |
+| `crm` | компании, персоны, связи, измерения (отрасль, коммуна, фаза), сегменты с ручными исключениями, дубликаты, Brreg | `organizations`, `persons` (+ `preferred_locale`), `affiliations`, `labels`, `segments`, `segment_exclusions` | `brreg` |
+| `activity` | лента истории, заметки (полнотекстовый `tsvector`), задачи, уведомления сотрудникам (в приложении и ежедневная сводка) | `activities`, `notes`, `tasks`, `notifications`, `notification_settings` | события всех модулей |
 | `forms` | определения и версии форм, публичный рендер, приём, сопоставление с CRM | `forms`, `form_versions`, `submissions` | `crm` |
 | `events` | мероприятия, регистрации, лимиты, лист ожидания, списки, бейджи, опросы | `events`, `registrations` | `forms`, `messaging` |
 | `applications` | конкурсы, заявки, фазы (канбан), критерии, жюри, решения | `calls`, `applications`, `phase_history`, `criteria`, `review_assignments`, `reviews` | `forms`, `messaging`, `ai` |
@@ -251,7 +251,7 @@ docs/               архитектура, выполнимость, согла
 Детальная структура и анатомия модуля — [dev/conventions.md](dev/conventions.md) §2–§3.
 
 Инструменты: pnpm workspaces, TypeScript strict, Node.js 24 LTS, Drizzle ORM + drizzle-kit, Zod, react-hook-form,
-TanStack Table, dnd-kit (канбан), Recharts, next-intl, @react-pdf/renderer (бейджи), Vitest, Testcontainers (Postgres),
+TanStack Table, Pragmatic Drag and Drop (канбан), shadcn/ui на примитивах Base UI, Recharts, next-intl, @react-pdf/renderer (бейджи), Vitest, Testcontainers (Postgres),
 Playwright + axe (E2E и доступность), тест бюджета контекста (файлы ≤ 700 строк).
 
 ## 9. Модель данных (ядро)
@@ -337,7 +337,7 @@ sequenceDiagram
 
 ### 10.4 Письма и трекинг
 
-1. Шаблон = общий layout (React Email, фирменный стиль) + текст из БД, редактируемый сотрудниками,
+1. Шаблон = общий нейтральный светлый layout (React Email, цвета из hex-токенов дизайн-системы, без фирменного стиля) + текст из БД, редактируемый сотрудниками,
    с белым списком полей слияния (`{{fornamn}}`, `{{saksnummer}}` …); предпросмотр и тестовая отправка.
 2. Отправка ставится в очередь; `worker` проверяет подавления и согласия, отправляет через `EmailPort`
    (адаптер Brevo), сохраняет `messages` с id провайдера и тегами для сопоставления событий.
@@ -348,7 +348,10 @@ sequenceDiagram
    + лента активности. Hard bounce/жалоба → `suppressions`. «Proxy open» (Apple MPP) хранится отдельно от открытий.
 4. Массовые письма — с отпиской (ссылка + заголовки `List-Unsubscribe`). Трекинг открытий/кликов включается
    только там, где это допустимо юридически (см. [feasibility.md](feasibility.md), п. 3).
-5. Запасной адаптер `EmailPort` — Exchange Online через Graph `sendMail` из общего ящика: только транзакционные письма,
+5. Окно отмены: письмо одному адресату уходит через 10 с, рассылка — через 30 с; до этого «Angre» удаляет задачу
+   по её ключу. Задержку задаёт серверная функция постановки по типу задачи, вызывающий её не передаёт.
+   Аудитория рассылки фиксируется снимком в момент отправки; сегменты поддерживают ручные исключения.
+6. Запасной адаптер `EmailPort` — Exchange Online через Graph `sendMail` из общего ящика: только транзакционные письма,
    без трекинга и массовых рассылок (лимиты: 30 сообщений/мин и 10 000 получателей/сутки на ящик).
    Личная переписка консультантов остаётся в Outlook.
 
@@ -501,5 +504,8 @@ ADR D6:
 | D11 | PostgreSQL: private access в VNet и geo-redundant backup включаются при создании сервера (позже не изменить); доступ к Norway West запросить заранее. Поддержку geo-backup на Burstable проверить в WP0; если её нет — General Purpose или отказ от geo-backup с явным RPO | предложено |
 | D12 | Сканирование загрузок — Defender for Storage, fail-closed | предложено |
 | D13 | Капча — Friendly Captcha (EU) | предложено |
+| D14 | UI: shadcn/ui на примитивах Base UI (`-b base`), дизайн-система — [design/design-system.md](design/design-system.md) | принято пользователем 2026-10-13 |
+| D15 | Канбан: Pragmatic Drag and Drop (вместо dnd-kit) | принято пользователем 2026-10-13 |
+| D16 | Новые таблицы `user_preferences`, `user_drafts`, `notifications`, `notification_settings`, `segment_exclusions`, снимок аудитории рассылки; окно отмены отправки 10 с / 30 с | принято пользователем 2026-10-13 |
 
 Открытые вопросы к клиенту и их влияние — в [feasibility.md](feasibility.md), раздел «Открытые вопросы».
