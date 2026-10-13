@@ -1,0 +1,64 @@
+// Public API of the platform module. Other modules and apps import only from here (`@crm/core/platform`).
+export {
+  APP_ENVS,
+  APP_NAMES,
+  type AppEnv,
+  type AppName,
+  DATABASE_URL_VARIABLE,
+  POOL_MAX,
+} from "./config/schema.ts";
+export {
+  type ConfigByApp,
+  type DatabaseConfig,
+  type DatabaseEntraConfig,
+  type DatabaseUrlConfig,
+  type Env,
+  loadConfig,
+  type MigrateConfig,
+  type PublicConfig,
+  type StaffAuthConfig,
+  type StaffConfig,
+  type WorkerConfig,
+} from "./config/load.ts";
+export { parseFrameAncestors } from "./config/frame-ancestors.ts";
+export {
+  ConfigError,
+  type ConfigIssue,
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type DomainErrorCode,
+  type DomainErrorDetails,
+  isDomainError,
+} from "./errors.ts";
+export { isUuid, isUuidV7, uuidv7 } from "./ids.ts";
+export { LOG_LEVELS, type LogLevel } from "./logger/levels.ts";
+export { createLogger, type LogFields, type Logger, type LoggerOptions } from "./logger/logger.ts";
+export {
+  CORRELATION_HEADER,
+  correlationIdFrom,
+  getCorrelationId,
+  runWithCorrelationId,
+} from "./logger/correlation.ts";
+export { REDACTED, serializeError, type SerializedError } from "./logger/sanitize.ts";
+export {
+  type AttributeValue,
+  REDACTED_SEGMENT,
+  redactSpanName,
+  redactTelemetryAttributes,
+  redactUrl,
+} from "./telemetry/redact-url.ts";
+export {
+  type TransactionQuery,
+  USER_CONTEXT_SETTINGS,
+  type UserContext,
+  withUserContext,
+} from "./user-context.ts";
+export {
+  defineJob,
+  type JobContext,
+  type JobDefinition,
+  type JobMap,
+  type JobSchedule,
+  TASK_NAME,
+} from "./jobs/define.ts";
+export { jobs as platformJobs } from "./jobs.ts";

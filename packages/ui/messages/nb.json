@@ -1,0 +1,14 @@
+{
+  "common": {
+    "skipToContent": "Hopp til hovedinnhold",
+    "theme": {
+      "label": "Fargetema",
+      "light": "Lyst",
+      "dark": "Mørkt",
+      "system": "Følg systemet"
+    },
+    "locale": {
+      "label": "Språk"
+    }
+  }
+}

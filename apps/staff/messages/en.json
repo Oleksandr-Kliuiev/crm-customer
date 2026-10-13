@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "title": "CRM",
+    "description": "Workspace for case officers"
+  },
+  "home": {
+    "title": "Welcome",
+    "lead": "The workspace is being built. Sign-in with your Microsoft account is coming soon.",
+    "status": "Platform is running"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "lead": "The page does not exist or has been moved.",
+    "back": "Go to the home page"
+  }
+}

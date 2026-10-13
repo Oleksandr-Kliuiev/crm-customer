@@ -1,0 +1,62 @@
+import { z } from "zod";
+import { LOG_LEVELS } from "../logger/levels.ts";
+
+export const APP_NAMES = ["staff", "public", "worker", "migrate"] as const;
+export type AppName = (typeof APP_NAMES)[number];
+
+export const APP_ENVS = ["local", "test", "prod"] as const;
+export type AppEnv = (typeof APP_ENVS)[number];
+
+/** Connection pool sizes per app (S1-contracts §6). */
+export const POOL_MAX: Readonly<Record<AppName, number>> = { staff: 5, public: 3, worker: 4, migrate: 2 };
+
+/** Per-app connection string variable, used locally only (backlog item 4). */
+export const DATABASE_URL_VARIABLE: Readonly<Record<AppName, string>> = {
+  staff: "DATABASE_URL_STAFF",
+  public: "DATABASE_URL_PUBLIC",
+  worker: "DATABASE_URL_WORKER",
+  migrate: "DATABASE_URL_MIGRATE",
+};
+
+/** Empty strings in env files mean "not set". */
+const optionalText = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.string().trim().min(1).optional(),
+);
+
+const httpUrl = (message: string) =>
+  z.url({ protocol: /^https?$/, error: message }).transform((value) => value.replace(/\/+$/, ""));
+
+const postgresUrl = z.url({ protocol: /^postgres(ql)?$/, error: "must be a postgres:// URL" });
+
+/** Shared variables (S1-foundation §5). Values never appear in error messages. */
+export const baseEnvSchema = z.object({
+  APP_ENV: z.enum(APP_ENVS, { error: `must be one of: ${APP_ENVS.join(", ")}` }),
+  LOG_LEVEL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(LOG_LEVELS, { error: `must be one of: ${LOG_LEVELS.join(", ")}` }).default("info"),
+  ),
+  APPLICATIONINSIGHTS_CONNECTION_STRING: optionalText,
+  PGHOST: optionalText,
+  PGDATABASE: optionalText,
+  PGUSER: optionalText,
+  AZURE_CLIENT_ID: optionalText,
+});
+
+export const blobEnvSchema = z.object({
+  BLOB_ACCOUNT_URL: httpUrl("must be an http(s) URL of the Blob account"),
+});
+
+export const staffAuthEnvSchema = z.object({
+  BETTER_AUTH_SECRET: optionalText.pipe(z.string().min(32, "must be at least 32 characters").optional()),
+  BETTER_AUTH_URL: optionalText.pipe(httpUrl("must be an http(s) URL").optional()),
+  ENTRA_TENANT_ID: optionalText.pipe(z.guid("must be a GUID").optional()),
+  ENTRA_CLIENT_ID: optionalText.pipe(z.guid("must be a GUID").optional()),
+  ENTRA_CLIENT_SECRET: optionalText,
+});
+
+export const publicEnvSchema = z.object({
+  PUBLIC_FRAME_ANCESTORS: z.string({ error: "is required" }).trim().min(1, "is required"),
+});
+
+export { optionalText, postgresUrl };

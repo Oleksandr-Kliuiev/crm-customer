@@ -1,0 +1,37 @@
+{
+  "name": "customers-crm",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.11.0",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^24.11.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "dev": "pnpm --fail-if-no-match --parallel --filter \"./apps/*\" run dev",
+    "lint": "eslint --max-warnings 0 .",
+    "typecheck": "pnpm -r --parallel run typecheck && tsc -p tsconfig.json",
+    "test:unit": "vitest run --project unit",
+    "test:budget": "vitest run --project context-budget",
+    "test:int": "vitest run --project integration",
+    "test:e2e": "node -e \"console.error('No E2E suites yet: Playwright arrives with S1.2.'); process.exit(1)\"",
+    "check": "pnpm lint && pnpm typecheck && pnpm test:unit && pnpm test:budget",
+    "db:migrate": "pnpm --fail-if-no-match --filter @crm/db run migrate"
+  },
+  "devDependencies": {
+    "@crm/config": "workspace:*",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.2",
+    "eslint": "^10.12.0",
+    "globals": "^17.13.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.71.1",
+    "vitest": "^5.0.3"
+  }
+}

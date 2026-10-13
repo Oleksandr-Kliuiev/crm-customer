@@ -1,0 +1,16 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { parseEnv } from "node:util";
+import { describe, expect, it } from "vitest";
+import { loadConfig } from "./load.ts";
+import { APP_NAMES } from "./schema.ts";
+
+const envExample = path.resolve(import.meta.dirname, "../../../../../.env.example");
+
+describe(".env.example", () => {
+  const env = parseEnv(readFileSync(envExample, "utf8"));
+
+  it.each(APP_NAMES)("is a valid local configuration for %s", (app) => {
+    expect(loadConfig(app, env)).toMatchObject({ app, appEnv: "local", database: { kind: "url" } });
+  });
+});

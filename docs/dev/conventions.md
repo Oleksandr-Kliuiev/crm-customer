@@ -25,16 +25,18 @@
 
 ```text
 apps/
-  staff/        Next.js: рабочее место (app/(staff)/<модуль>/…), server actions, e2e/
-  public/       Next.js: публичные страницы, вебхуки, e2e/
-  worker/       Node.js: запуск Graphile Worker, регистрация задач модулей, cron
+  staff/        Next.js: рабочее место (src/app/[locale]/(staff)/<модуль>/…), server actions, e2e/
+  public/       Next.js: публичные страницы (src/app/[locale]/…), вебхуки, e2e/
+  worker/       Node.js: запуск Graphile Worker, регистрация задач модулей, cron (src/)
 packages/
   core/src/
     platform/   config, logger, ошибки, UUIDv7, withUserContext, очередь, файлы
     <модуль>/   доменные модули (architecture §7)
   db/           клиент Drizzle, migrations/, bootstrap ролей для окружений
   integrations/ <сервис>/port.ts, adapter.ts, fake.ts, fixtures/
-  ui/           компоненты shadcn/ui, общий рендер форм
+  ui/           компоненты shadcn/ui, токены темы, RootDocument/AppShell, общие строки, общий рендер форм
+  web/          общее для Next.js-приложений: CSP и заголовки, proxy с nonce, пробы healthz/readyz, тестовые помощники
+  telemetry/    OpenTelemetry → Application Insights с редактированием URL, исключений и PII
   emails/       layout писем (React Email)
   config/       общие tsconfig, eslint, vitest
 infra/          Bicep: modules/, main.bicep, test.bicepparam, prod.bicepparam
@@ -60,7 +62,7 @@ packages/core/src/<модуль>/
 - Импорт другого модуля — только из его `index.ts` (eslint boundaries); циклы запрещены.
 - Модуль не пишет в чужие таблицы; чужие данные читает через сервис владельца.
 - Общий код — в `platform`, а не в «utils» внутри модулей.
-- UI модуля — `apps/staff/app/(staff)/<модуль>/`; страницы и actions вызывают сервисы, а не SQL.
+- UI модуля — `apps/staff/src/app/[locale]/(staff)/<модуль>/`; страницы и actions вызывают сервисы, а не SQL.
 
 ## 4. База данных и миграции
 

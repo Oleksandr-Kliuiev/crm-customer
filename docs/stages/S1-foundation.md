@@ -148,7 +148,9 @@ Front Door/WAF, Defender for Storage.
 | Переменная | staff | public | worker | Примечание |
 |---|---|---|---|---|
 | `APP_ENV` | ✓ | ✓ | ✓ | `local`, `test`, `prod` |
-| `DATABASE_URL` | ✓ | ✓ | ✓ | только локально |
+| `DATABASE_URL_STAFF`, `DATABASE_URL_PUBLIC`, `DATABASE_URL_WORKER` | своя | своя | своя | только локально; каждое приложение читает только свою (роль своей группы) |
+| `DATABASE_URL_MIGRATE` | — | — | — | только локально: `pnpm db:migrate` (`crm_migrate` → `SET ROLE migrator`) |
+| `DATABASE_URL_ADMIN`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | — | — | — | только локально: bootstrap ролей (только loopback) и docker compose |
 | `PGHOST`, `PGDATABASE`, `PGUSER` | ✓ | ✓ | ✓ | Azure; пароль — токен Entra через managed identity |
 | `AZURE_CLIENT_ID` | ✓ | ✓ | ✓ | user-assigned managed identity |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | ✓ | — | — | секрет — в Key Vault |

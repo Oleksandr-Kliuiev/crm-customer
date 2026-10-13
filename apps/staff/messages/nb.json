@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "title": "CRM",
+    "description": "Arbeidsflate for saksbehandlere"
+  },
+  "home": {
+    "title": "Velkommen",
+    "lead": "Arbeidsflaten er under oppbygging. Innlogging med Microsoft-kontoen din kommer snart.",
+    "status": "Plattformen kjører"
+  },
+  "notFound": {
+    "title": "Fant ikke siden",
+    "lead": "Siden finnes ikke, eller den er flyttet.",
+    "back": "Til forsiden"
+  }
+}

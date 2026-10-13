@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "title": "Forms",
+    "description": "Forms and registrations"
+  },
+  "home": {
+    "title": "Forms",
+    "lead": "Forms and registrations will appear here. This page is being built.",
+    "status": "Service is running"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "lead": "The page does not exist, or the link has expired.",
+    "back": "Go to the home page"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1791880090247,
+      "tag": "0000_platform_roles_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791880090799,
+      "tag": "0001_graphile_worker_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791881016065,
+      "tag": "0002_graphile_worker_rls",
+      "breakpoints": true
+    }
+  ]
+}

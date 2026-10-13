@@ -1,0 +1,33 @@
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { describe, expect, it } from "vitest";
+import { isDomainError } from "./errors.ts";
+import { jobs } from "./jobs.ts";
+import { type JobContext, TASK_NAME } from "./jobs/define.ts";
+import { createLogger } from "./logger/logger.ts";
+
+function context(lines: string[]): JobContext {
+  const logger = createLogger({ level: "info", service: "test", sink: (line) => lines.push(line) });
+  // platform.ping never touches the database.
+  return { logger, db: {} as NodePgDatabase, jobId: "1", attempt: 1, maxAttempts: 3 };
+}
+
+describe("platform jobs", () => {
+  it("names follow the <module>.<action> pattern", () => {
+    for (const name of Object.keys(jobs)) expect(name).toMatch(TASK_NAME);
+  });
+
+  it("platform.ping logs and completes for an empty payload", async () => {
+    const lines: string[] = [];
+    const ping = jobs["platform.ping"];
+    await ping?.run({}, context(lines));
+    expect(lines.some((line) => line.includes("platform.ping.done"))).toBe(true);
+  });
+
+  it("platform.ping rejects extra fields without echoing their values", async () => {
+    const ping = jobs["platform.ping"];
+    const error: unknown = await ping?.run({ email: "a@b.no" }, context([])).catch((caught: unknown) => caught);
+    expect(isDomainError(error)).toBe(true);
+    expect(JSON.stringify(error)).not.toContain("a@b.no");
+    expect(String(error)).not.toContain("a@b.no");
+  });
+});

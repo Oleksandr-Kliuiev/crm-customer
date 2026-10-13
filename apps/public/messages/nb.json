@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "title": "Skjema",
+    "description": "Skjemaer og påmeldinger"
+  },
+  "home": {
+    "title": "Skjemaer",
+    "lead": "Her kommer skjemaer og påmeldinger. Siden er under oppbygging.",
+    "status": "Tjenesten kjører"
+  },
+  "notFound": {
+    "title": "Fant ikke siden",
+    "lead": "Siden finnes ikke, eller lenken er utløpt.",
+    "back": "Til forsiden"
+  }
+}

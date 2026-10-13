@@ -1,0 +1,32 @@
+{
+  "name": "@crm/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./security": "./src/security/index.ts",
+    "./proxy": "./src/security/proxy.ts",
+    "./health": "./src/health/handlers.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@crm/core": "workspace:*",
+    "@crm/db": "workspace:*"
+  },
+  "peerDependencies": {
+    "next": "^16.4.0"
+  },
+  "devDependencies": {
+    "@crm/config": "workspace:*",
+    "@types/node": "^24.19.2",
+    "@types/pg": "8.23.1",
+    "next": "^16.4.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.3"
+  }
+}

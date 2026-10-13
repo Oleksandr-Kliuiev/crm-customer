@@ -1,0 +1,36 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply-chain hardening (backlog item 9).
+# Do not install versions younger than 3 days; resolution falls back to the newest mature version.
+minimumReleaseAge: 4320
+# Fail when a package loses provenance/trusted-publisher status compared to earlier versions.
+trustPolicy: no-downgrade
+# Dependencies of dependencies may not come from git/tarball URLs.
+blockExoticSubdeps: true
+# Lifecycle scripts of dependencies run only when explicitly allowed here.
+strictDepBuilds: true
+# esbuild (via drizzle-kit), @swc/core and @parcel/watcher (via next-intl) load prebuilt platform binaries;
+# protobufjs' postinstall (OpenTelemetry gRPC exporters) is only a version notice. ssh2 and cpu-features (via
+# testcontainers' Docker client, test-only) compile optional native speedups; ssh2 falls back to pure JS.
+# None needs its script.
+allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
+  cpu-features: false
+  esbuild: false
+  protobufjs: false
+  ssh2: false
+engineStrict: false
+
+# graphile-config declares @types/node@22 as a runtime dependency; its undici-types@6.21.0 fails the
+# trust policy (no provenance). Align it with the project's Node 24 types instead of weakening the policy.
+overrides:
+  graphile-config>@types/node: ^24.19.2
+
+# Narrow, version-pinned exceptions to trustPolicy. Each entry is a known backport line that was published
+# without provenance after a newer major gained it (a false positive of the publish-date heuristic).
+# semver@6.3.1 (July 2023 ReDoS backport) is required by @babel/core via eslint-plugin-react-hooks.
+trustPolicyExclude:
+  - semver@6.3.1

@@ -53,9 +53,9 @@
 | Команда | Что делает |
 |---|---|
 | `pnpm install --frozen-lockfile` | зависимости |
-| `docker compose up -d` | PostgreSQL, Azurite, Mailpit |
-| `pnpm db:migrate` | миграции в локальную БД |
-| `pnpm dev` | staff, public, worker |
+| `docker compose up -d` | PostgreSQL 17 (127.0.0.1:5433), Azurite, Mailpit; до этого `cp .env.example .env` |
+| `pnpm db:migrate` | локальный bootstrap ролей, схема Graphile Worker, SQL-миграции; повторный запуск — no-op |
+| `pnpm dev` | staff (http://localhost:3000), public (http://localhost:3001), worker; переменные — из корневого `.env` |
 | `pnpm check` | lint, typecheck, unit, бюджет контекста |
 | `pnpm test:int` | интеграционные тесты (Testcontainers) |
 | `pnpm test:e2e` | Playwright |

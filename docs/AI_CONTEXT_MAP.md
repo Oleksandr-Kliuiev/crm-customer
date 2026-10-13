@@ -1,7 +1,7 @@
 # AI Context Map
 
-Проект на стадии архитектуры: кода пока нет. Карта дополняется по мере появления модулей
-(модуль → входные файлы → тесты).
+S1.1: монорепозиторий, платформа, очередь, приложения, образы и интеграционные тесты. Карта дополняется
+по мере появления модулей (модуль → входные файлы → тесты).
 
 | Задача | Читать сначала | Не загружать целиком |
 |---|---|---|
@@ -17,3 +17,38 @@
 | Выполнимость по функциям, оценки, расходы, вопросы клиенту | [feasibility.md](feasibility.md) §1–§7 | — |
 | Проверенные факты о сервисах, ценах и праве (с датой и источниками) | [feasibility.md](feasibility.md) §3, §5, §8 | — |
 | Роли моделей, гейты, статус стадий | [WORKFLOW.md](WORKFLOW.md) | — |
+| Корневые скрипты, workspace, версии Node/pnpm, supply-chain настройки | `package.json`, `pnpm-workspace.yaml`, `.nvmrc` | `pnpm-lock.yaml` |
+| Общие tsconfig, ESLint (правило границ модулей), Vitest | `packages/config/` (`tsconfig.base.json`, `eslint/index.js`, `eslint/module-boundaries.js`, `vitest.shared.js`), корневые `eslint.config.js`, `vitest.config.ts` | — |
+| Платформа: конфигурация из env (Zod) | `packages/core/src/platform/config/` (`load.ts`, `schema.ts`), `.env.example` | — |
+| Платформа: логгер без PII, correlation id | `packages/core/src/platform/logger/` | — |
+| Платформа: ошибки, UUIDv7, `UserContext`/`withUserContext`, редактирование URL в телеметрии | `packages/core/src/platform/` (`errors.ts`, `ids.ts`, `user-context.ts`, `telemetry/redact-url.ts`); публичный API — `index.ts` | — |
+| БД: клиент Drizzle, пулы, readiness-пинг | `packages/db/src/client.ts`, `packages/db/src/index.ts`; правила — `packages/db/AGENTS.md` | — |
+| БД: роли, гранты, очередь `queue.enqueue_*`, миграции | `packages/db/AGENTS.md`, `packages/db/src/migrate/run.ts`, `packages/db/src/bootstrap/` | `packages/db/migrations/*` (только нужную), `migrations/meta/*` |
+| Фоновые задачи: контракт обработчика (`defineJob`, `JobMap`), `platform.ping` | `packages/core/src/platform/jobs/define.ts`, `packages/core/src/platform/jobs.ts` | — |
+| Worker: запуск Graphile Worker, регистрация задач модулей, остановка | `apps/worker/src/main.ts`, `runner.ts`, `modules.ts` (список `jobs` модулей), `tasks.ts` | — |
+| Next.js-приложения (staff :3000, public :3001): каркас, i18n, тема, proxy, 404 | `apps/<app>/AGENTS.md`, `next.config.ts`, `src/proxy.ts`, `src/i18n/`, `src/app/[locale]/layout.tsx`, `src/app/global-not-found.tsx` | `.next/` |
+| Заголовки безопасности и CSP, `/api/healthz`, `/api/readyz` | `packages/web/src/security/` (`csp.ts`, `headers.ts`, `proxy.ts`), `packages/web/src/health/handlers.ts` | — |
+| UI: токены темы, shadcn-компоненты, переключатели темы и языка, общие строки | `packages/ui/src/` (`styles/globals.css`, `components/`, `theme/`, `i18n/`, `layout/app-shell.tsx`, `layout/root-document.tsx`), `packages/ui/messages/` | — |
+| Строки интерфейса приложения | `apps/<app>/messages/{nb,en}.json` (общие — `packages/ui/messages/`) | — |
+| Телеметрия OpenTelemetry → Application Insights | `packages/telemetry/src/` (`start.ts`, `redacting-span-processor.ts`); вызов — `apps/*/src/instrumentation-node.ts`, `apps/worker/src/main.ts` | — |
+| Интеграционные тесты: очередь, гранты, повторный migrate | `packages/db/src/__int__/` (`queue.test.ts`, `migrate.test.ts`) | — |
+| Интеграционные тесты: worker выполняет `platform.ping` | `apps/worker/test/int/ping.test.ts` | — |
+| Интеграционные тесты: заголовки, CSP, healthz/readyz на standalone-сервере | `apps/staff/test/int/server.test.ts`, `apps/public/test/int/server.test.ts` | — |
+| Тестовые помощники: PostgreSQL в Testcontainers с миграциями, env из `.env.example`, сборка и запуск standalone, проверки nonce/темы в HTML | `packages/db/src/testing/` (`@crm/db/testing`), `packages/web/src/testing/` (`@crm/web/testing`: `next-server.ts`, `page-checks.ts`) | — |
+| Docker-образы (multi-stage, `node:24` по digest, не root) | `apps/<app>/Dockerfile`, `.dockerignore`; сборка из корня: `docker build -f apps/<app>/Dockerfile .`; smoke: `tools/ci/image-smoke.sh <app>` | — |
+| Локальная среда (PostgreSQL 17, Azurite, Mailpit) | `docker-compose.yml`, `.env.example` | — |
+| Бюджет контекста (≤ 700 строк), сбор тестов проектами Vitest, отсутствие циклов модулей core | `tools/context-budget.ts`, `tools/*.test.ts` | — |
+| CI | `.github/workflows/ci.yml` | — |
+
+## Входные файлы пакетов и приложений
+
+| Пакет / приложение | Публичный вход | Тесты |
+|---|---|---|
+| `@crm/config` | `packages/config/package.json` (exports: tsconfig, eslint, vitest) | `packages/config/eslint/module-boundaries.test.ts` |
+| `@crm/core/platform` | `packages/core/src/platform/index.ts` | рядом с кодом (`*.test.ts`) |
+| `@crm/db` | `packages/db/src/index.ts`; тестовое — `src/testing/index.ts`; CLI — `src/migrate/cli.ts` | `src/**/*.test.ts`, `src/__int__/` |
+| `@crm/web` | `packages/web/package.json` (exports: `security`, `proxy`, `health`, `testing`) | `src/**/*.test.ts` |
+| `@crm/ui` | `packages/ui/package.json` (exports компонентов, темы, строк) | `src/**/*.test.ts` |
+| `@crm/telemetry` | `packages/telemetry/src/index.ts` | `src/**/*.test.ts` |
+| `apps/staff`, `apps/public` | `src/proxy.ts`, `src/app/[locale]/layout.tsx`, `src/app/api/*/route.ts`, `src/server/` | `src/**/*.test.ts`, `test/int/` |
+| `apps/worker` | `src/main.ts` → `runner.ts`, `modules.ts` | `src/*.test.ts`, `test/int/` |

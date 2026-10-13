@@ -1,0 +1,14 @@
+{
+  "common": {
+    "skipToContent": "Skip to main content",
+    "theme": {
+      "label": "Colour theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "Match system"
+    },
+    "locale": {
+      "label": "Language"
+    }
+  }
+}
