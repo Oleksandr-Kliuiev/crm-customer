@@ -79,13 +79,11 @@ export const ENTRA_AUTHORITY = "https://login.microsoftonline.com";
 export const EXAMPLE_AUTH_SECRET = "local-only-better-auth-secret-never-deploy-00000";
 
 /**
- * Every auth-secret placeholder ever committed to `.env.example` (all public in git history), rejected outside
- * APP_ENV=local. Keep superseded values here when the placeholder is renamed.
+ * Prefix shared by every auth-secret placeholder ever committed to `.env.example`, the superseded S1.2 value
+ * included (all public in git history). Outside APP_ENV=local any secret with this prefix is rejected, so a renamed
+ * placeholder must keep it (`env-example.test.ts` checks the current one).
  */
-export const KNOWN_PLACEHOLDER_AUTH_SECRETS: readonly string[] = [
-  EXAMPLE_AUTH_SECRET,
-  "local-only-better-auth-secret-not-for-azure-0000",
-];
+export const PLACEHOLDER_AUTH_SECRET_PREFIX = "local-only-better-auth-secret-";
 
 export const GRAPH_ADAPTERS = ["entra", "fake"] as const;
 export type GraphAdapterKind = (typeof GRAPH_ADAPTERS)[number];

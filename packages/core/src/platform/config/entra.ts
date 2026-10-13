@@ -5,7 +5,7 @@ import {
   ENTRA_AUTHORITY,
   GRAPH_BASE_URL,
   type GraphAdapterKind,
-  KNOWN_PLACEHOLDER_AUTH_SECRETS,
+  PLACEHOLDER_AUTH_SECRET_PREFIX,
   staffAuthEnvSchema,
   workerEnvSchema,
 } from "./schema.ts";
@@ -167,7 +167,7 @@ export function resolveStaffAuth(
   }
   const authority = authorityFor(appEnv, parsed.ENTRA_AUTHORITY, issues);
   if (authority === undefined) return undefined;
-  if (appEnv !== "local" && KNOWN_PLACEHOLDER_AUTH_SECRETS.includes(values.BETTER_AUTH_SECRET ?? "")) {
+  if (appEnv !== "local" && (values.BETTER_AUTH_SECRET ?? "").startsWith(PLACEHOLDER_AUTH_SECRET_PREFIX)) {
     issues.push({ variable: "BETTER_AUTH_SECRET", message: "must not be a .env.example placeholder" });
     return undefined;
   }
