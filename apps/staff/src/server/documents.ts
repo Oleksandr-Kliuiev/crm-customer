@@ -6,8 +6,9 @@ import { downloadSecurityHeaders } from "@crm/web/security";
 
 /**
  * Downloads (`GET /api/documents/[id]`, S1.3 step 3, conventions §5): only `clean` documents whose scanned hash is
- * the recorded one, streamed from the `files` zone with the headers below. The bytes are hashed while streaming; a
- * file changed on disk aborts the response instead of completing it. The same headers are set by next.config for
+ * the recorded one, served from the `files` zone with the headers below. The file is hashed before answering (404 on
+ * a mismatch, backlog 12) and again while streaming, holding back the last chunk until it matches: a file changed in
+ * between fails the transfer before it completes. The same headers are set by next.config for
  * `/api/documents/*` (config headers override a route's own), so both layers agree.
  */
 export const DOWNLOAD_HEADERS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -38,14 +39,37 @@ export function contentDisposition(originalName: string): string {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-function verifiedBody(
-  source: Readable,
-  expected: { readonly sha256: string; readonly size: number },
-  onMismatch: () => void,
-): ReadableStream<Uint8Array> {
+interface Expected {
+  readonly sha256: string;
+  readonly size: number;
+}
+
+/** Hashes a whole stream; null as soon as it holds more bytes than expected. */
+async function digestOf(source: Readable, limit: number): Promise<{ sha256: string; size: number } | null> {
+  const hash = createHash("sha256");
+  let size = 0;
+  try {
+    for await (const chunk of source as AsyncIterable<Buffer>) {
+      size += chunk.length;
+      if (size > limit) return null;
+      hash.update(chunk);
+    }
+  } finally {
+    source.destroy();
+  }
+  return { sha256: hash.digest("hex"), size };
+}
+
+/**
+ * Streams `source`, hashing it, and holds back the last chunk until size and SHA-256 are verified: a file changed
+ * between the pre-check and the stream errors the body before its final bytes are sent, so the client receives fewer
+ * bytes than `Content-Length` and the transfer fails instead of completing.
+ */
+function verifiedBody(source: Readable, expected: Expected, onMismatch: () => void): ReadableStream<Uint8Array> {
   const iterator = (source as AsyncIterable<Buffer>)[Symbol.asyncIterator]();
   const hash = createHash("sha256");
   let size = 0;
+  let held: Uint8Array | null = null;
   const fail = (controller: ReadableStreamDefaultController<Uint8Array>) => {
     onMismatch();
     source.destroy();
@@ -55,8 +79,12 @@ function verifiedBody(
     async pull(controller) {
       const next = await iterator.next();
       if (next.done === true) {
-        if (size !== expected.size || hash.digest("hex") !== expected.sha256) fail(controller);
-        else controller.close();
+        if (size !== expected.size || hash.digest("hex") !== expected.sha256) {
+          fail(controller);
+          return;
+        }
+        if (held !== null) controller.enqueue(held);
+        controller.close();
         return;
       }
       size += next.value.length;
@@ -65,7 +93,8 @@ function verifiedBody(
         return;
       }
       hash.update(next.value);
-      controller.enqueue(new Uint8Array(next.value));
+      if (held !== null) controller.enqueue(held);
+      held = new Uint8Array(next.value);
     },
     cancel() {
       source.destroy();
@@ -81,7 +110,8 @@ export interface DownloadDeps {
 
 /** 200 with the file, 409 while it is being scanned, 404 for anything that must not be served. */
 export async function serveDocument(deps: DownloadDeps, id: string): Promise<Response> {
-  if (!UUID.test(id) || deps.storage === null) return json(404, "not_found");
+  const storage = deps.storage;
+  if (!UUID.test(id) || storage === null) return json(404, "not_found");
   const doc = await deps.find(id);
   if (doc === null) return json(404, "not_found");
   if (doc.status === "pending") return json(409, "scanning");
@@ -91,20 +121,30 @@ export async function serveDocument(deps: DownloadDeps, id: string): Promise<Res
     deps.logger.error("documents.download.inconsistent", { documentId: doc.id });
     return json(404, "not_found");
   }
-  let opened;
-  try {
-    opened = await deps.storage.open(ref);
-  } catch (error) {
-    if (!isStorageError(error, "not_found")) throw error;
-    deps.logger.error("documents.download.file_missing", { documentId: doc.id });
+  const expected: Expected = { sha256: doc.sha256, size: doc.sizeBytes };
+  const open = async (): Promise<Readable | null> => {
+    try {
+      const opened = await storage.open(ref);
+      if (opened.size === expected.size) return opened.stream;
+      opened.stream.destroy();
+      deps.logger.error("documents.download.size_mismatch", { documentId: doc.id });
+      return null;
+    } catch (error) {
+      if (!isStorageError(error, "not_found")) throw error;
+      deps.logger.error("documents.download.file_missing", { documentId: doc.id });
+      return null;
+    }
+  };
+  const checked = await open();
+  if (checked === null) return json(404, "not_found");
+  const digest = await digestOf(checked, expected.size);
+  if (digest === null || digest.size !== expected.size || digest.sha256 !== expected.sha256) {
+    deps.logger.error("documents.download.hash_mismatch", { documentId: doc.id });
     return json(404, "not_found");
   }
-  if (opened.size !== doc.sizeBytes) {
-    opened.stream.destroy();
-    deps.logger.error("documents.download.size_mismatch", { documentId: doc.id });
-    return json(404, "not_found");
-  }
-  const body = verifiedBody(opened.stream, { sha256: doc.sha256, size: doc.sizeBytes }, () => {
+  const stream = await open();
+  if (stream === null) return json(404, "not_found");
+  const body = verifiedBody(stream, expected, () => {
     deps.logger.error("documents.download.hash_mismatch", { documentId: doc.id });
   });
   return new Response(body, {

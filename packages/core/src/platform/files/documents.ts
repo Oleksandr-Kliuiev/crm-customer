@@ -1,4 +1,10 @@
-import { isStorageError, parseStorageRef, type StoragePort } from "@crm/integrations/storage";
+import {
+  formatStorageRef,
+  isStorageError,
+  parseStorageRef,
+  type StoragePort,
+  type StorageRef,
+} from "@crm/integrations/storage";
 import { and, asc, eq, inArray, lt, lte } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { documents } from "../schema.ts";
@@ -91,13 +97,35 @@ export async function findDocumentForDownload(db: NodePgDatabase, id: string): P
 export async function deleteDocument(db: NodePgDatabase, storage: StoragePort, id: string): Promise<boolean> {
   const [row] = await db.select({ storagePath: documents.storagePath }).from(documents).where(eq(documents.id, id));
   if (row === undefined) return false;
-  try {
-    await storage.remove(parseStorageRef(row.storagePath));
-  } catch (error) {
-    if (!isStorageError(error, "not_found")) throw error;
-  }
+  await removeDocumentFiles(storage, id, row.storagePath);
   const deleted = await db.delete(documents).where(eq(documents.id, id)).returning({ id: documents.id });
   return deleted.length > 0;
+}
+
+/**
+ * Removes every copy a document's file can have: `storage_path` plus `quarantine/<id>` and `files/files/<id>` (a
+ * scan interrupted between a move and the status update can leave the file in the zone it was moving to). Returns
+ * the number of objects removed.
+ */
+export async function removeDocumentFiles(storage: StoragePort, id: string, storagePath: string): Promise<number> {
+  const refs: StorageRef[] = [
+    parseStorageRef(storagePath),
+    { zone: "quarantine", key: id },
+    { zone: "files", area: "files", key: id },
+  ];
+  const seen = new Set<string>();
+  let removed = 0;
+  for (const ref of refs) {
+    const key = formatStorageRef(ref);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    try {
+      if (await storage.remove(ref)) removed += 1;
+    } catch (error) {
+      if (!isStorageError(error, "not_found")) throw error;
+    }
+  }
+  return removed;
 }
 
 /** Ids of `infected` and `failed` documents untouched since `before` (retention category `files.quarantine`). */

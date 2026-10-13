@@ -167,6 +167,20 @@ describe("files.scan", () => {
     expect(await h.document(doc.id)).toMatchObject({ status: "failed", failure_reason: "unreadable" });
   });
 
+  it("scans again a file that reached files/ before a crash left storage_path on quarantine", async () => {
+    const doc = await h.ingest("crash.pdf", PDF("crash"));
+    const quarantine = { zone: "quarantine", key: doc.id } as const;
+    await h.storage.move({ zone: "inbox-public", key: doc.id }, quarantine);
+    await withClient(h.db.urls.admin, (client) =>
+      client.query("update documents set storage_path = $2 where id = $1", [doc.id, `quarantine/${doc.id}`]),
+    );
+    await h.storage.move(quarantine, { zone: "files", area: "files", key: doc.id });
+
+    await h.run("files.scan", { documentId: doc.id });
+    expect(await h.document(doc.id)).toMatchObject({ status: "clean", storage_path: `files/files/${doc.id}` });
+    expect(files(h.dirs.quarantine)).not.toContain(doc.id);
+  });
+
   it("never lets the database mark a file clean without the matching scanned hash", async () => {
     const doc = await h.ingest("direct.pdf", PDF("direct"));
     await expect(

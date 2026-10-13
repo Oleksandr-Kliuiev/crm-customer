@@ -93,6 +93,16 @@ describe("documents PII registry", () => {
     expect(exported).toMatchObject({ platform: { documents: [{ id: doc.id, original_name: "Kari Nordmann CV.pdf" }] } });
     const report = await h.worker.db.transaction((tx) => documentsPii.eraseSubject(tx, doc.id, { correlationId: "t" }));
     expect(report).toEqual({ module: "platform", erased: true, rows: { documents: 1 } });
+    expect(await exportSubject(h.worker.db, "document", doc.id)).toEqual({ platform: {} });
+
+    // The file goes with the row: erasure enqueues files.delete, which removes every copy.
+    const jobs = await withClient(h.db.urls.admin, (client) =>
+      client.query<{ payload: unknown }>("select payload from graphile_worker._private_jobs where key = $1", [`files.delete:${doc.id}`]),
+    );
+    expect(jobs.rows).toEqual([{ payload: { documentId: doc.id, storagePath: `inbox-public/${doc.id}` } }]);
+    expect(files(h.dirs.inboxPublic)).toContain(doc.id);
+    await h.run("files.delete", jobs.rows[0]?.payload);
+    expect(files(h.dirs.inboxPublic)).not.toContain(doc.id);
   });
 });
 

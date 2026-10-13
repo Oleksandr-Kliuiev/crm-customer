@@ -133,12 +133,15 @@ class Scan {
 
   /**
    * Brings the file into quarantine: from the inbox (verified against `documents.sha256`), or back from `files`
-   * after a crash between that move and the status update (it is scanned again). `unreadable` when it is gone.
+   * after a crash between the quarantine → files move and the `clean` update (it is scanned again; `storage_path`
+   * already names the quarantine then). `unreadable` when it is gone.
    */
   async #toQuarantine(): Promise<"ok" | DocumentFailureReason> {
     const current = parseStorageRef(this.#doc.storagePath);
-    if (current.zone === "quarantine") return "ok";
-    for (const from of [current, { zone: "files", area: "files", key: this.#doc.id } as const]) {
+    const inQuarantine = current.zone === "quarantine";
+    if (inQuarantine && (await this.#deps.storage.stat(this.#quarantine)) !== null) return "ok";
+    const files: StorageRef = { zone: "files", area: "files", key: this.#doc.id };
+    for (const from of inQuarantine ? [files] : [current, files]) {
       try {
         await this.#deps.storage.move(from, this.#quarantine, { expectedSha256: this.#doc.sha256 });
         break;
@@ -148,10 +151,12 @@ class Scan {
       }
     }
     if ((await this.#deps.storage.stat(this.#quarantine)) === null) return "unreadable";
-    await updateDocument(this.#deps.db, this.#doc.id, {
-      storagePath: formatStorageRef(this.#quarantine),
-      updatedAt: this.#now,
-    });
+    if (!inQuarantine) {
+      await updateDocument(this.#deps.db, this.#doc.id, {
+        storagePath: formatStorageRef(this.#quarantine),
+        updatedAt: this.#now,
+      });
+    }
     return "ok";
   }
 

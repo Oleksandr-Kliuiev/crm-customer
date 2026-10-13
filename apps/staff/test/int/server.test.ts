@@ -246,13 +246,16 @@ describe("sign-in through the mock Entra ID on the standalone server", () => {
   it("serves clean documents to an Admin only, as attachments with the download headers (S1.3 §6 check 8)", async () => {
     const content = Buffer.from("%PDF-1.7\nclean\n");
     const sha = createHash("sha256").update(content).digest("hex");
-    const [clean, pending, failed] = ["0199a1b2-c3d4-7e5f-8a9b-000000000001", "0199a1b2-c3d4-7e5f-8a9b-000000000002", "0199a1b2-c3d4-7e5f-8a9b-000000000003"];
+    const [clean, pending, failed, tampered] = ["0199a1b2-c3d4-7e5f-8a9b-000000000001", "0199a1b2-c3d4-7e5f-8a9b-000000000002", "0199a1b2-c3d4-7e5f-8a9b-000000000003", "0199a1b2-c3d4-7e5f-8a9b-000000000004"];
     mkdirSync(path.join(storageDir, "files", "files"), { recursive: true });
     writeFileSync(path.join(storageDir, "files", "files", clean), content);
+    // Same size, other bytes: changed on disk after the scan.
+    writeFileSync(path.join(storageDir, "files", "files", tampered), Buffer.from("%PDF-1.7\nevil!\n"));
     await withClient(db.urls.admin, async (client) => {
       const insert = `insert into documents (id, storage_path, source, sha256, size_bytes, content_type, original_name, status,
           scanned_sha256, scanned_at, failure_reason) values ($1, $2, 'inbox-staff', $3, $4, $5, $6, $7, $8, $9, $10)`;
       await client.query(insert, [clean, `files/files/${clean}`, sha, content.length, "application/pdf", "Søknad.pdf", "clean", sha, new Date(), null]);
+      await client.query(insert, [tampered, `files/files/${tampered}`, sha, content.length, "application/pdf", "c.pdf", "clean", sha, new Date(), null]);
       await client.query(insert, [pending, `quarantine/${pending}`, sha, content.length, null, "a.pdf", "pending", null, null, null]);
       await client.query(insert, [failed, `quarantine/${failed}`, sha, content.length, null, "b.pdf", "failed", null, null, "encrypted"]);
     });
@@ -275,7 +278,7 @@ describe("sign-in through the mock Entra ID on the standalone server", () => {
     const scanning = await page(`/api/documents/${pending}`, admin);
     expect(scanning.status).toBe(409);
     expectDownloadHeaders(scanning);
-    for (const id of [failed, "0199a1b2-c3d4-7e5f-8a9b-000000000009", "not-a-uuid"]) {
+    for (const id of [failed, tampered, "0199a1b2-c3d4-7e5f-8a9b-000000000009", "not-a-uuid"]) {
       expect((await page(`/api/documents/${id}`, admin)).status, id).toBe(404);
     }
 

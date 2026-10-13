@@ -46,4 +46,13 @@ describe("platform jobs", () => {
     await scan?.run({}, context(lines));
     expect(lines.some((line) => line.includes("files.scan.not_configured"))).toBe(true);
   });
+
+  it("files.delete validates its payload and fails (to be retried) without storage", async () => {
+    const remove = jobs["files.delete"];
+    const invalid: unknown = await remove?.run({ documentId: "../x", storagePath: "files/files/x" }, context([])).catch((caught: unknown) => caught);
+    expect(isDomainError(invalid)).toBe(true);
+    const payload = { documentId: "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", storagePath: "quarantine/0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" };
+    const error: unknown = await remove?.run(payload, context([])).catch((caught: unknown) => caught);
+    expect(isDomainError(error) && error.code === "precondition_failed").toBe(true);
+  });
 });

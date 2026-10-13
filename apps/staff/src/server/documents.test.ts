@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
+import { Readable } from "node:stream";
 import { createLogger, type DocumentForDownload } from "@crm/core/platform";
 import { FakeStorage, type StorageRef } from "@crm/integrations/storage";
 import { describe, expect, it } from "vitest";
 import { contentDisposition, type DownloadDeps, serveDocument, withDownloadHeaders } from "./documents.ts";
 
 // S1.3 §6 check 8 (download): headers, 409 while scanning, 404 for everything that must not be served, and a
-// response that fails instead of completing when the file on disk no longer matches its hash.
+// 404 when the file on disk no longer matches its hash, and a transfer that fails before its last bytes when the file
+// changes while it is being served.
 
 const ID = "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 const CONTENT = Buffer.from("%PDF-1.7 clean file");
@@ -80,15 +82,45 @@ describe("serveDocument", () => {
     expect((await serveDocument(deps, ID)).status).toBe(404);
   });
 
-  it("aborts the body when the bytes on disk do not match the scanned hash", async () => {
+  it("answers 404 when a same-size file on disk does not match the scanned hash", async () => {
     const lines: string[] = [];
     const deps = await setup(cleanDoc(), lines);
     deps.storage.corrupt(ref, Buffer.from("%PDF-1.7 evil  file"));
     const response = await serveDocument(deps, ID);
-    expect(response.status).toBe(200);
-    await expect(response.arrayBuffer()).rejects.toThrow();
+    expect(response.status).toBe(404);
+    expectDownloadHeaders(response);
     expect(lines.some((line) => line.includes("documents.download.hash_mismatch"))).toBe(true);
     expect(lines.join("\n")).not.toContain("Søknad");
+  });
+
+  it("never sends the last bytes of a file that changes after the pre-check", async () => {
+    const lines: string[] = [];
+    const deps = await setup(cleanDoc(), lines);
+    const tampered = [Buffer.from("%PDF-1.7 "), Buffer.from("evil  file")];
+    let opens = 0;
+    const original = deps.storage.open.bind(deps.storage);
+    deps.storage.open = async (target: StorageRef) => {
+      opens += 1;
+      return opens === 1 ? original(target) : { size: CONTENT.length, stream: Readable.from(tampered) };
+    };
+    const response = await serveDocument(deps, ID);
+    expect(response.status).toBe(200);
+    const body = response.body;
+    if (body === null) throw new Error("no body");
+    const reader = body.getReader();
+    let received = 0;
+    await expect(
+      (async () => {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) return;
+          received += value.length;
+        }
+      })(),
+    ).rejects.toThrow("document integrity check failed");
+    expect(received).toBe(tampered[0]?.length);
+    expect(received).toBeLessThan(CONTENT.length);
+    expect(lines.some((line) => line.includes("documents.download.hash_mismatch"))).toBe(true);
   });
 });
 

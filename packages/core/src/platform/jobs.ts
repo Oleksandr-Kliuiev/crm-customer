@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_MAX_SIGNATURE_AGE_HOURS } from "./config/files.ts";
 import { DomainError } from "./errors.ts";
+import { removeDocumentFiles } from "./files/documents.ts";
 import { runScan } from "./files/scan.ts";
 import { defineJob, type JobMap } from "./jobs/define.ts";
 import { writeOpsStatus } from "./ops-status.ts";
@@ -17,7 +18,8 @@ export interface PlatformJobOptions {
 
 /**
  * Platform tasks. `platform.ping` proves the path enqueue_public/enqueue_staff → worker (S1.1); `platform.heartbeat`
- * and `files.scan` arrive with S1.3 step 3.
+ * and `files.scan` arrive with S1.3 step 3; `files.delete` removes the file of a document erased through the PII
+ * registry (its row is already gone).
  */
 export function createPlatformJobs(options: PlatformJobOptions = {}): JobMap {
   const maxSignatureAgeHours = options.maxSignatureAgeHours ?? DEFAULT_MAX_SIGNATURE_AGE_HOURS;
@@ -55,6 +57,18 @@ export function createPlatformJobs(options: PlatformJobOptions = {}): JobMap {
         }
       },
       { schedule: { crontab: FILES_SCAN_CRONTAB } },
+    ),
+    "files.delete": defineJob(
+      z.strictObject({ documentId: z.uuid(), storagePath: z.string().min(1) }),
+      async (payload, context) => {
+        const { storage } = context.ports;
+        if (storage === null) {
+          // Fail rather than drop the job: the row is already gone, so this job is the only reference to the file.
+          throw new DomainError("precondition_failed", "storage is not configured");
+        }
+        const removed = await removeDocumentFiles(storage, payload.documentId, payload.storagePath);
+        context.logger.info("files.delete.done", { documentId: payload.documentId, removed });
+      },
     ),
   };
 }
