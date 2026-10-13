@@ -3,7 +3,8 @@ import { startTestDatabase, type TestDatabase, withClient } from "@crm/db/testin
 import {
   buildNextApp,
   cspNonce,
-  hasThemeBootInHead,
+  htmlAttributes,
+  inlineHeadScripts,
   type RunningNextServer,
   scriptsWithoutNonce,
   scriptTags,
@@ -28,8 +29,12 @@ afterAll(async () => {
   await db.stop();
 });
 
-function get(pathname: string): Promise<Response> {
-  return fetch(`${server.origin}${pathname}`, { redirect: "manual" });
+function get(pathname: string, headers: Record<string, string> = {}): Promise<Response> {
+  return fetch(`${server.origin}${pathname}`, { redirect: "manual", headers });
+}
+
+async function attributes(pathname: string, headers: Record<string, string> = {}): Promise<Record<string, string>> {
+  return htmlAttributes(await (await get(pathname, headers)).text());
 }
 
 describe("staff pages", () => {
@@ -48,19 +53,44 @@ describe("staff pages", () => {
     expect(cspNonce(second)).not.toBe(cspNonce(first));
   });
 
-  it("serve Norwegian bokmål at / and English at /en", async () => {
-    expect(await (await get("/")).text()).toMatch(/<html[^>]*lang="nb"/);
-    expect(await (await get("/en")).text()).toMatch(/<html[^>]*lang="en"/);
+  it("render nb, the system theme and comfortable density by default", async () => {
+    expect(await attributes("/")).toMatchObject({ lang: "nb", "data-theme": "system", "data-density": "comfortable" });
   });
 
-  it.each(["/", "/en", "/en/unknown"])("%s: every script carries the header nonce; theme boots in <head>", async (url) => {
-    const response = await get(url);
+  it("render lang, data-theme and data-density from the preference cookies on the server", async () => {
+    const cookie = "crm_locale=en; crm_theme=dark; crm_density=compact";
+    expect(await attributes("/", { cookie })).toMatchObject({
+      lang: "en-GB",
+      "data-theme": "dark",
+      "data-density": "compact",
+    });
+    expect(await attributes("/", { cookie: "crm_locale=nb; crm_theme=light" })).toMatchObject({
+      lang: "nb",
+      "data-theme": "light",
+    });
+  });
+
+  it("whitelist cookie values and fall back to Accept-Language, then nb", async () => {
+    const invalid = { cookie: "crm_locale=de; crm_theme=purple; crm_density=huge" };
+    expect(await attributes("/", invalid)).toMatchObject({
+      lang: "nb",
+      "data-theme": "system",
+      "data-density": "comfortable",
+    });
+    expect(await attributes("/", { "accept-language": "en-US,en;q=0.9" })).toMatchObject({ lang: "en-GB" });
+    expect(await attributes("/", { "accept-language": "en-US", cookie: "crm_locale=nb" })).toMatchObject({ lang: "nb" });
+  });
+
+  it.each(["/", "/unknown"])("%s: every script carries the header nonce; no theme script or storage", async (url) => {
+    const response = await get(url, { cookie: "crm_theme=dark" });
     const nonce = cspNonce(response) ?? "";
     const html = await response.text();
     expect(nonce).not.toBe("");
     expect(scriptTags(html).length).toBeGreaterThan(0);
     expect(scriptsWithoutNonce(html, nonce)).toEqual([]);
-    expect(hasThemeBootInHead(html, nonce)).toBe(true);
+    expect(inlineHeadScripts(html)).toEqual([]);
+    expect(html).not.toContain("localStorage");
+    expect(response.headers.get("set-cookie")).toBeNull();
   });
 
   it.each(["/t/a.b.c", "/en/x.y", "/nb/eyJhbGciOi.eyJzdWIiOi.c2ln"])("%s (dotted path) still gets the page CSP", async (url) => {
@@ -70,12 +100,12 @@ describe("staff pages", () => {
   });
 
   it("renders the localized 404 on the server", async () => {
-    const response = await get("/en/unknown");
+    const response = await get("/en/unknown", { cookie: "crm_locale=en; crm_theme=dark" });
     expect(response.status).toBe(404);
     const html = await response.text();
-    expect(html).toMatch(/<html[^>]*lang="en"/);
+    expect(htmlAttributes(html)).toMatchObject({ lang: "en-GB", "data-theme": "dark" });
     expect(html).toContain(en.notFound.title);
-    expect(await (await get("/unknown")).text()).toMatch(/<html[^>]*lang="nb"/);
+    expect(await attributes("/unknown")).toMatchObject({ lang: "nb" });
   });
 });
 

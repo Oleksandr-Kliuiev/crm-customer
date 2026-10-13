@@ -2,7 +2,7 @@
 
 import { LanguagesIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Button } from "../components/button.tsx";
+import { Button } from "../components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,7 +10,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "../components/dropdown-menu.tsx";
+} from "../components/ui/dropdown-menu.tsx";
 import { isLocale, type Locale, LOCALE_NATIVE_NAMES, LOCALES } from "./locales.ts";
 
 export interface LocaleMenuProps {
@@ -24,22 +24,23 @@ export function LocaleMenu({ current, onSelect, disabled = false }: LocaleMenuPr
   const t = useTranslations("common.locale");
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild disabled={disabled}>
-        <Button variant="ghost" size="sm" aria-label={`${t("label")}: ${LOCALE_NATIVE_NAMES[current]}`}>
-          <LanguagesIcon aria-hidden />
-          <span className="uppercase" aria-hidden>
-            {current}
-          </span>
-        </Button>
+      <DropdownMenuTrigger
+        disabled={disabled}
+        render={<Button variant="ghost" size="sm" />}
+      >
+        {/* The accessible name ("Språk nb") contains the visible code (WCAG 2.5.3 Label in Name). */}
+        <LanguagesIcon aria-hidden />
+        <span className="sr-only">{t("label")} </span>
+        <span className="uppercase">{current}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>
+      <DropdownMenuContent align="end" className="w-auto">
         <DropdownMenuRadioGroup
           value={current}
           onValueChange={(value) => {
             if (isLocale(value) && value !== current) onSelect(value);
           }}
         >
+          <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>
           {LOCALES.map((locale) => (
             <DropdownMenuRadioItem key={locale} value={locale} lang={locale}>
               {LOCALE_NATIVE_NAMES[locale]}

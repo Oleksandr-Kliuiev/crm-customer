@@ -1,15 +1,16 @@
 import { RootDocument } from "@crm/ui/root-document";
-import { NONCE_HEADER } from "@crm/web/proxy";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
+import { connection } from "next/server";
 import { NotFoundView } from "../components/not-found-view.tsx";
+import { requestTheme } from "../server/theme.ts";
 import "./globals.css";
 
 /**
- * Server-rendered 404 for every unmatched URL (`/en/unknown`, `/t/a.b.c`). It bypasses the `[locale]` layout,
- * so the locale comes from the proxy's next-intl header (see i18n/request.ts) and the theme from RootDocument.
+ * Server-rendered 404 for every unmatched URL (`/en/unknown`, `/nb/t/a.b.c`). It bypasses the `[locale]/[theme]`
+ * root layout, whose own not-found.tsx would only render after hydration (dynamic root segments), so the locale
+ * comes from the proxy's next-intl header (see i18n/request.ts) and the theme from the proxy's theme header.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("notFound");
@@ -18,10 +19,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function GlobalNotFound() {
-  const locale = await getLocale();
-  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
+  await connection();
+  const [locale, theme] = await Promise.all([getLocale(), requestTheme()]);
   return (
-    <RootDocument lang={locale} nonce={nonce}>
+    <RootDocument lang={locale} theme={theme}>
       <NextIntlClientProvider>
         <NotFoundView />
       </NextIntlClientProvider>

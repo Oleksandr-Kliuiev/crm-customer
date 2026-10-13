@@ -15,14 +15,14 @@ export function scriptsWithoutNonce(html: string, nonce: string): string[] {
   return scriptTags(html).filter((tag) => !tag.includes(`nonce="${nonce}"`));
 }
 
-/**
- * True when the theme boot script is a parser-inserted inline script inside <head> carrying the nonce, rather than
- * queued in `self.__next_s` for the bootstrap chunk (which would run after first paint).
- */
-export function hasThemeBootInHead(html: string, nonce: string, marker = "crm-theme"): boolean {
-  const head = html.slice(0, html.indexOf("</head>"));
-  const start = head.indexOf(`<script nonce="${nonce}">`);
-  if (start === -1) return false;
-  const body = head.slice(start, head.indexOf("</script>", start));
-  return body.includes(marker) && !body.includes("__next_s");
+/** Attributes of the document's `<html>` opening tag (`lang`, `data-theme`, …). */
+export function htmlAttributes(html: string): Record<string, string> {
+  const tag = /<html\b([^>]*)>/.exec(html)?.[1] ?? "";
+  return Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map((match) => [match[1] ?? "", match[2] ?? ""]));
+}
+
+/** Inline scripts (no `src`) inside <head>; the theme must not need one (design-system §11). */
+export function inlineHeadScripts(html: string): string[] {
+  const head = html.slice(0, Math.max(0, html.indexOf("</head>")));
+  return scriptTags(head).filter((tag) => !/\ssrc=/.test(tag));
 }

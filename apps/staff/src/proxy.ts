@@ -1,17 +1,13 @@
 import { withPageCsp } from "@crm/web/proxy";
-import createMiddleware from "next-intl/middleware";
-import { routing } from "./i18n/routing.ts";
+import { NextResponse } from "next/server";
 import { getConfig } from "./server/config.ts";
 
-const intl = createMiddleware(routing);
-
-/** Locale routing plus a per-request CSP nonce. Staff pages can never be framed. */
+/**
+ * Per-request CSP nonce for every page. Staff has no locale routing (the language comes from the `crm_locale`
+ * cookie, see i18n/request.ts) and can never be framed.
+ */
 export const proxy = withPageCsp(
-  (request) => {
-    // Language comes from the URL or an explicit choice (cookie), never from Accept-Language: nb is the default.
-    request.headers.delete("accept-language");
-    return intl(request);
-  },
+  (request) => NextResponse.next({ request: { headers: request.headers } }),
   () => ({
     frameAncestors: ["'none'"],
     dev: process.env.NODE_ENV === "development",

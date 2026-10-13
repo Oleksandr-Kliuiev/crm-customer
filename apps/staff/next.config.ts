@@ -18,9 +18,6 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: monorepoRoot,
   turbopack: { root: monorepoRoot },
   poweredByHeader: false,
-  // Server-rendered localized 404 for unmatched URLs (src/app/global-not-found.tsx): the root layout lives under
-  // the dynamic `[locale]` segment, so a `[locale]/not-found.tsx` alone is only rendered after hydration.
-  experimental: { globalNotFound: true },
   reactStrictMode: true,
   transpilePackages: ["@crm/core", "@crm/db", "@crm/telemetry", "@crm/ui", "@crm/web"],
   serverExternalPackages: ["@azure/monitor-opentelemetry", "pg"],

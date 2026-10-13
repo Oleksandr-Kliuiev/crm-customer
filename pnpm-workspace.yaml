@@ -34,3 +34,10 @@ overrides:
 # semver@6.3.1 (July 2023 ReDoS backport) is required by @babel/core via eslint-plugin-react-hooks.
 trustPolicyExclude:
   - semver@6.3.1
+
+# eslint-plugin-react@7.37.5 (react/jsx-no-literals) is the latest release and declares eslint up to ^9.7; it works
+# with ESLint 10 (lint and the probe in packages/config pass). Deliberate, narrow exception; remove it once a release
+# supports ESLint 10 (docs/backlog.md).
+peerDependencyRules:
+  allowedVersions:
+    eslint-plugin-react>eslint: '10'

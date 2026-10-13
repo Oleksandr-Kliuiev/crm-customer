@@ -34,6 +34,8 @@
 | 20 | Формулировка про AI Act: классификация по назначению, исключения ст. 6(3), отдельно GDPR ст. 22 | документация |
 | 21 | Цена B2s в расходах перепроверить; добавить сканирование, капчу, geo-backup, тестовую среду в итог | документация |
 | 22 | Key Vault: service endpoint из подсети Container Apps вместо публичной конечной точки | S1.3 |
-| 23 | Форматирование дат и чисел для `en`: next-intl форматирует по `en` (en-US: MM/DD/YY, 12 ч). Перейти на локаль `en-GB` с префиксом `/en` (`localePrefix.prefixes`) или общий форматтер из `LOCALE_TAGS`; unit-тест на фиксированную дату в обеих локалях | до приёмки S1.2 (/admin/audit) |
+| 23 | ~~Форматирование дат и чисел для `en`~~ — закрыто в S1.1: next-intl-локаль `en-GB` (staff — в `getRequestConfig`, public — `locales: ['nb', 'en-GB']` с префиксом `/en`), именованные форматы `@crm/ui/formats`, тест `packages/ui/src/i18n/formats.test.ts` | закрыто |
 | 24 | Строки интерфейса по модулям: `apps/<app>/messages/<модуль>/{nb,en}.json` (namespace = модуль), сборка в `i18n/request.ts` через реестр; проверки паритета и непересечения — по объединённому результату; бюджет на JSON строк | S2 (до второго модуля с UI) |
 | 25 | Интеграционные порты (Graph, почта, подписание) в `JobContext` worker — вместе с первыми адаптерами `packages/integrations/*` | S1.3 |
+| 26 | `eslint-plugin-react@7.37.5` (ради `react/jsx-no-literals`) объявляет peer `eslint` до `^9.7`, а в репозитории ESLint 10; исключение записано в `pnpm-workspace.yaml` (`peerDependencyRules`). Перейти на версию с поддержкой ESLint 10 или заменить правило своим в плагине `crm` и снять исключение | при выходе версии / S2 |
+| 27 | Public: текст кнопок и полей 16 px (design-system §9.2, tokens §6 «всегда, без `md:text-sm`»); в S1.1 высота целей уже 44 px (`--control-h-public`), а `Button` рисует `text-sm` | S2 (публичные формы) |

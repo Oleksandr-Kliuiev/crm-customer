@@ -1,1 +1,6 @@
 @import "@crm/ui/styles.css";
+
+/* Staff only (tokens.md §5): the page does not shift when a scrollbar appears. */
+html {
+  scrollbar-gutter: stable;
+}

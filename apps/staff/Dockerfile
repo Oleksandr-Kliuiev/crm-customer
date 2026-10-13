@@ -19,8 +19,7 @@ RUN pnpm --filter @crm/staff run build
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
-# Listen on all interfaces inside the container. Next.js 16.4 standalone with HOSTNAME=127.0.0.1 treats its own
-# locale rewrite (/ → /nb) as external and loops, so the platform must not override this with a specific address.
+# Listen on all interfaces inside the container; the platform must not override this with a specific address.
 ENV HOSTNAME=0.0.0.0
 WORKDIR /app
 # Files stay owned by root and read-only for the runtime user.

@@ -25,8 +25,8 @@
 
 ```text
 apps/
-  staff/        Next.js: рабочее место (src/app/[locale]/(staff)/<модуль>/…), server actions, e2e/
-  public/       Next.js: публичные страницы (src/app/[locale]/…), вебхуки, e2e/
+  staff/        Next.js: рабочее место (src/app/(staff)/<модуль>/…), server actions, e2e/
+  public/       Next.js: публичные страницы (src/app/[locale]/[theme]/…), вебхуки, e2e/
   worker/       Node.js: запуск Graphile Worker, регистрация задач модулей, cron (src/)
 packages/
   core/src/
@@ -62,7 +62,7 @@ packages/core/src/<модуль>/
 - Импорт другого модуля — только из его `index.ts` (eslint boundaries); циклы запрещены.
 - Модуль не пишет в чужие таблицы; чужие данные читает через сервис владельца.
 - Общий код — в `platform`, а не в «utils» внутри модулей.
-- UI модуля — `apps/staff/src/app/[locale]/(staff)/<модуль>/`; страницы и actions вызывают сервисы, а не SQL.
+- UI модуля — `apps/staff/src/app/(staff)/<модуль>/`; страницы и actions вызывают сервисы, а не SQL.
 
 ## 4. База данных и миграции
 

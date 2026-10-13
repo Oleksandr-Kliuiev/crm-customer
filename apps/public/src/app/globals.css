@@ -1,1 +1,7 @@
 @import "@crm/ui/styles.css";
+
+/* Public targets are at least 44×44 px (design-system §9.2, tokens §7 Public column). */
+:root {
+  --control-h: var(--control-h-public);
+  --control-h-sm: var(--control-h-public);
+}

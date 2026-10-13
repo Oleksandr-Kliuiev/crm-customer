@@ -1,110 +1,300 @@
 /*
- * Shared design tokens and base styles (Tailwind v4 + shadcn/ui, neutral palette, no client branding).
- * Apps import this file from their own globals.css; `@source` makes Tailwind scan the shared components.
+ * Design tokens and base styles (docs/design/tokens.md §5): Tailwind 4 + shadcn/ui base-vega, neutral palette,
+ * no client branding. Apps import this file from their own globals.css. Values must match tokens.md §2, §2.1, §9
+ * and §12; tokens.test.ts checks the theme blocks, the @theme registration and the contrast table (§4).
  */
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* packages/ui/src: Tailwind does not scan a workspace package inside node_modules on its own. */
+@source "../";
 
-@source "../components";
-@source "../theme";
-@source "../i18n";
-@source "../layout";
-
-/* `dark:` utilities follow the same rule as the tokens: `.dark`, or the system preference unless `.light` is set. */
+/* Dark theme on screen only: print is always light. No script, no flash. */
 @custom-variant dark {
-  &:where(.dark, .dark *) {
-    @slot;
+  @media screen {
+    &:where([data-theme="dark"], [data-theme="dark"] *) {
+      @slot;
+    }
   }
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not(.light), :root:not(.light) *) {
+  @media screen and (prefers-color-scheme: dark) {
+    &:where([data-theme="system"], [data-theme="system"] *) {
       @slot;
     }
   }
 }
 
 :root {
-  color-scheme: light dark;
-  --radius: 0.625rem;
+  color-scheme: light;
+  --radius: 0.5rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
+  --surface-overlay: oklch(1 0 0);
+  --surface-sunken: oklch(0.97 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.5 0 0);
+  --muted-foreground: oklch(0.52 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.6 0.15 150);
   --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --input: oklch(0.62 0 0);
+  --control-fill: transparent;
+  --ring: oklch(0.546 0.245 262.881);
+  --link: oklch(0.488 0.243 264.376);
+  --selected: oklch(0.97 0.014 254.604);
+  --selected-foreground: oklch(0.488 0.243 264.376);
+  --destructive: oklch(0.505 0.213 27.518);
+  --destructive-foreground: oklch(1 0 0);
+  --destructive-subtle: oklch(0.971 0.013 17.38);
+  --destructive-subtle-foreground: oklch(0.505 0.213 27.518);
+  --destructive-subtle-hover: oklch(0.934 0.029 23.3);
+  --success: oklch(0.527 0.154 150.069);
+  --success-foreground: oklch(1 0 0);
+  --success-subtle: oklch(0.982 0.018 155.826);
+  --success-subtle-foreground: oklch(0.448 0.119 151.328);
+  --warning: oklch(0.828 0.189 84.429);
+  --warning-foreground: oklch(0.279 0.077 45.635);
+  --warning-subtle: oklch(0.987 0.022 95.277);
+  --warning-subtle-foreground: oklch(0.473 0.137 46.201);
+  --info: oklch(0.546 0.245 262.881);
+  --info-foreground: oklch(1 0 0);
+  --info-subtle: oklch(0.97 0.014 254.604);
+  --info-subtle-foreground: oklch(0.488 0.243 264.376);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.95 0 0);
+  --sidebar-accent-foreground: oklch(0.145 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.546 0.245 262.881);
+  --chart-1: oklch(0.546 0.245 262.881);
+  --chart-2: oklch(0.511 0.096 186.391);
+  --chart-3: oklch(0.646 0.222 41.116);
+  --chart-4: oklch(0.541 0.281 293.009);
+  --chart-5: oklch(0.592 0.249 0.584);
+  --chart-neutral: oklch(0.6 0 0);
+  --tag-1-subtle: oklch(0.968 0.007 247.896);
+  --tag-1-subtle-foreground: oklch(0.279 0.041 260.031);
+  --tag-2-subtle: oklch(0.951 0.026 236.824);
+  --tag-2-subtle-foreground: oklch(0.443 0.11 240.79);
+  --tag-3-subtle: oklch(0.956 0.045 203.388);
+  --tag-3-subtle-foreground: oklch(0.45 0.085 224.283);
+  --tag-4-subtle: oklch(0.953 0.051 180.801);
+  --tag-4-subtle-foreground: oklch(0.437 0.078 188.216);
+  --tag-5-subtle: oklch(0.93 0.034 272.788);
+  --tag-5-subtle-foreground: oklch(0.398 0.195 277.366);
+  --tag-6-subtle: oklch(0.946 0.033 307.174);
+  --tag-6-subtle-foreground: oklch(0.438 0.218 303.724);
+  --tag-7-subtle: oklch(0.952 0.037 318.852);
+  --tag-7-subtle-foreground: oklch(0.452 0.211 324.591);
+  --tag-8-subtle: oklch(0.948 0.028 342.258);
+  --tag-8-subtle-foreground: oklch(0.459 0.187 3.815);
+  --elevation-raised: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --elevation-overlay: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 }
 
-/* Dark tokens: an explicit choice (`.dark`, set by the boot script or the toggle) or, without JS and without an
- * explicit `.light`, the system preference. The two blocks must stay identical (tokens.test.ts checks it). */
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.72 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --success: oklch(0.72 0.15 150);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
+/* The two dark blocks must stay identical (tokens.test.ts). */
+@media screen {
+  [data-theme="dark"] {
+    color-scheme: dark;
     --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
+    --foreground: oklch(0.95 0 0);
     --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
+    --card-foreground: oklch(0.95 0 0);
+    --popover: oklch(0.235 0 0);
+    --popover-foreground: oklch(0.95 0 0);
+    --surface-overlay: oklch(0.235 0 0);
+    --surface-sunken: oklch(0.12 0 0);
     --primary: oklch(0.922 0 0);
     --primary-foreground: oklch(0.205 0 0);
     --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
+    --secondary-foreground: oklch(0.95 0 0);
     --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.72 0 0);
+    --muted-foreground: oklch(0.78 0 0);
     --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --success: oklch(0.72 0.15 150);
+    --accent-foreground: oklch(0.95 0 0);
     --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --input: oklch(1 0 0 / 38%);
+    --control-fill: oklch(1 0 0 / 4.5%);
+    --ring: oklch(0.707 0.165 254.624);
+    --link: oklch(0.809 0.105 251.813);
+    --selected: oklch(0.227 0.055 267.9);
+    --selected-foreground: oklch(0.882 0.059 254.128);
+    --destructive: oklch(0.704 0.191 22.216);
+    --destructive-foreground: oklch(0.145 0 0);
+    --destructive-subtle: oklch(0.213 0.055 26);
+    --destructive-subtle-foreground: oklch(0.808 0.114 19.571);
+    --destructive-subtle-hover: oklch(0.252 0.066 25.1);
+    --success: oklch(0.792 0.209 151.711);
+    --success-foreground: oklch(0.145 0 0);
+    --success-subtle: oklch(0.218 0.039 152.9);
+    --success-subtle-foreground: oklch(0.871 0.15 154.449);
+    --warning: oklch(0.828 0.189 84.429);
+    --warning-foreground: oklch(0.279 0.077 45.635);
+    --warning-subtle: oklch(0.225 0.046 45.6);
+    --warning-subtle-foreground: oklch(0.879 0.169 91.605);
+    --info: oklch(0.707 0.165 254.624);
+    --info-foreground: oklch(0.145 0 0);
+    --info-subtle: oklch(0.227 0.055 267.9);
+    --info-subtle-foreground: oklch(0.809 0.105 251.813);
+    --sidebar: oklch(0.12 0 0);
+    --sidebar-foreground: oklch(0.95 0 0);
+    --sidebar-primary: oklch(0.922 0 0);
+    --sidebar-primary-foreground: oklch(0.205 0 0);
+    --sidebar-accent: oklch(0.235 0 0);
+    --sidebar-accent-foreground: oklch(0.95 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.707 0.165 254.624);
+    --chart-1: oklch(0.707 0.165 254.624);
+    --chart-2: oklch(0.777 0.152 181.912);
+    --chart-3: oklch(0.75 0.183 55.934);
+    --chart-4: oklch(0.702 0.183 293.541);
+    --chart-5: oklch(0.718 0.202 349.761);
+    --chart-neutral: oklch(0.6 0 0);
+    --tag-1-subtle: oklch(0.259 0.022 257.3);
+    --tag-1-subtle-foreground: oklch(0.869 0.022 252.894);
+    --tag-2-subtle: oklch(0.268 0.045 240.9);
+    --tag-2-subtle-foreground: oklch(0.828 0.111 230.318);
+    --tag-3-subtle: oklch(0.272 0.035 227.4);
+    --tag-3-subtle-foreground: oklch(0.865 0.127 207.078);
+    --tag-4-subtle: oklch(0.266 0.032 188.4);
+    --tag-4-subtle-foreground: oklch(0.855 0.138 181.071);
+    --tag-5-subtle: oklch(0.252 0.072 278.7);
+    --tag-5-subtle-foreground: oklch(0.785 0.115 274.713);
+    --tag-6-subtle: oklch(0.263 0.088 305);
+    --tag-6-subtle-foreground: oklch(0.827 0.119 306.383);
+    --tag-7-subtle: oklch(0.273 0.085 325.6);
+    --tag-7-subtle-foreground: oklch(0.833 0.145 321.434);
+    --tag-8-subtle: oklch(0.276 0.076 2.4);
+    --tag-8-subtle-foreground: oklch(0.823 0.12 346.018);
+    --elevation-raised: 0 0 #0000;
+    --elevation-overlay: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.5);
   }
 }
 
+@media screen and (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.95 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.95 0 0);
+    --popover: oklch(0.235 0 0);
+    --popover-foreground: oklch(0.95 0 0);
+    --surface-overlay: oklch(0.235 0 0);
+    --surface-sunken: oklch(0.12 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.95 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.78 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.95 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 38%);
+    --control-fill: oklch(1 0 0 / 4.5%);
+    --ring: oklch(0.707 0.165 254.624);
+    --link: oklch(0.809 0.105 251.813);
+    --selected: oklch(0.227 0.055 267.9);
+    --selected-foreground: oklch(0.882 0.059 254.128);
+    --destructive: oklch(0.704 0.191 22.216);
+    --destructive-foreground: oklch(0.145 0 0);
+    --destructive-subtle: oklch(0.213 0.055 26);
+    --destructive-subtle-foreground: oklch(0.808 0.114 19.571);
+    --destructive-subtle-hover: oklch(0.252 0.066 25.1);
+    --success: oklch(0.792 0.209 151.711);
+    --success-foreground: oklch(0.145 0 0);
+    --success-subtle: oklch(0.218 0.039 152.9);
+    --success-subtle-foreground: oklch(0.871 0.15 154.449);
+    --warning: oklch(0.828 0.189 84.429);
+    --warning-foreground: oklch(0.279 0.077 45.635);
+    --warning-subtle: oklch(0.225 0.046 45.6);
+    --warning-subtle-foreground: oklch(0.879 0.169 91.605);
+    --info: oklch(0.707 0.165 254.624);
+    --info-foreground: oklch(0.145 0 0);
+    --info-subtle: oklch(0.227 0.055 267.9);
+    --info-subtle-foreground: oklch(0.809 0.105 251.813);
+    --sidebar: oklch(0.12 0 0);
+    --sidebar-foreground: oklch(0.95 0 0);
+    --sidebar-primary: oklch(0.922 0 0);
+    --sidebar-primary-foreground: oklch(0.205 0 0);
+    --sidebar-accent: oklch(0.235 0 0);
+    --sidebar-accent-foreground: oklch(0.95 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.707 0.165 254.624);
+    --chart-1: oklch(0.707 0.165 254.624);
+    --chart-2: oklch(0.777 0.152 181.912);
+    --chart-3: oklch(0.75 0.183 55.934);
+    --chart-4: oklch(0.702 0.183 293.541);
+    --chart-5: oklch(0.718 0.202 349.761);
+    --chart-neutral: oklch(0.6 0 0);
+    --tag-1-subtle: oklch(0.259 0.022 257.3);
+    --tag-1-subtle-foreground: oklch(0.869 0.022 252.894);
+    --tag-2-subtle: oklch(0.268 0.045 240.9);
+    --tag-2-subtle-foreground: oklch(0.828 0.111 230.318);
+    --tag-3-subtle: oklch(0.272 0.035 227.4);
+    --tag-3-subtle-foreground: oklch(0.865 0.127 207.078);
+    --tag-4-subtle: oklch(0.266 0.032 188.4);
+    --tag-4-subtle-foreground: oklch(0.855 0.138 181.071);
+    --tag-5-subtle: oklch(0.252 0.072 278.7);
+    --tag-5-subtle-foreground: oklch(0.785 0.115 274.713);
+    --tag-6-subtle: oklch(0.263 0.088 305);
+    --tag-6-subtle-foreground: oklch(0.827 0.119 306.383);
+    --tag-7-subtle: oklch(0.273 0.085 325.6);
+    --tag-7-subtle-foreground: oklch(0.833 0.145 321.434);
+    --tag-8-subtle: oklch(0.276 0.076 2.4);
+    --tag-8-subtle-foreground: oklch(0.823 0.12 346.018);
+    --elevation-raised: 0 0 #0000;
+    --elevation-overlay: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Set for one frame while the theme changes, so colours do not animate (design-system §11). */
+[data-theme-switching] * {
+  transition: none !important;
+}
+
+/* Density (tokens §7) and motion (§11). */
+:root {
+  --control-h: 2.25rem;
+  --control-h-sm: 2rem;
+  --row-h: 2.5rem;
+  --cell-px: 0.75rem;
+  --card-p: 1.5rem;
+  --section-gap: 1.5rem;
+  --control-h-public: 2.75rem;
+  --duration-fast: 100ms;
+  --duration-base: 150ms;
+  --duration-moderate: 200ms;
+  --duration-slow: 300ms;
+}
+
+[data-density="compact"] {
+  --control-h: 2rem;
+  --control-h-sm: 1.75rem;
+  --row-h: 2rem;
+  --cell-px: 0.5rem;
+  --card-p: 1rem;
+  --section-gap: 1rem;
+}
+
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-surface-sunken: var(--surface-sunken);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -113,32 +303,126 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-success: var(--success);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-control-fill: var(--control-fill);
   --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-destructive: var(--destructive);
+  /* Not created by the current shadcn init; without it `text-destructive-foreground` silently does not exist. */
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-subtle-foreground: var(--destructive-subtle-foreground);
+  --color-destructive-subtle-hover: var(--destructive-subtle-hover);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-subtle-foreground: var(--success-subtle-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-subtle-foreground: var(--warning-subtle-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-subtle-foreground: var(--info-subtle-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-neutral: var(--chart-neutral);
+  --color-tag-1-subtle: var(--tag-1-subtle);
+  --color-tag-1-subtle-foreground: var(--tag-1-subtle-foreground);
+  --color-tag-2-subtle: var(--tag-2-subtle);
+  --color-tag-2-subtle-foreground: var(--tag-2-subtle-foreground);
+  --color-tag-3-subtle: var(--tag-3-subtle);
+  --color-tag-3-subtle-foreground: var(--tag-3-subtle-foreground);
+  --color-tag-4-subtle: var(--tag-4-subtle);
+  --color-tag-4-subtle-foreground: var(--tag-4-subtle-foreground);
+  --color-tag-5-subtle: var(--tag-5-subtle);
+  --color-tag-5-subtle-foreground: var(--tag-5-subtle-foreground);
+  --color-tag-6-subtle: var(--tag-6-subtle);
+  --color-tag-6-subtle-foreground: var(--tag-6-subtle-foreground);
+  --color-tag-7-subtle: var(--tag-7-subtle);
+  --color-tag-7-subtle-foreground: var(--tag-7-subtle-foreground);
+  --color-tag-8-subtle: var(--tag-8-subtle);
+  --color-tag-8-subtle-foreground: var(--tag-8-subtle-foreground);
+  /* staff: next/font sets --font-inter on <html>; public has no web font and uses the system stack (tokens §6). */
+  --font-sans: var(--font-inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-overlay: var(--elevation-overlay);
+}
+
+/* Focus and highlight (tokens §10). No outline at rest; an explicit solid outline on :focus-visible. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility focus-ring-inset {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: -2px;
+  }
+}
+
+@utility item-highlight {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
-  html {
-    -webkit-text-size-adjust: 100%;
-    text-rendering: optimizeLegibility;
+  /* Safety net for elements without a focus utility. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
   }
+  /* No min-h-dvh/h-screen on body: inside an iframe it pins the height. scrollbar-gutter lives in apps/staff. */
   body {
-    @apply min-h-dvh bg-background text-foreground antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
+    font-optical-sizing: auto;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
+    html {
+      scroll-behavior: auto;
+    }
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
     }
   }
 }

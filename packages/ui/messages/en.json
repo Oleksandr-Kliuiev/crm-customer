@@ -5,7 +5,7 @@
       "label": "Colour theme",
       "light": "Light",
       "dark": "Dark",
-      "system": "Match system"
+      "system": "System"
     },
     "locale": {
       "label": "Language"

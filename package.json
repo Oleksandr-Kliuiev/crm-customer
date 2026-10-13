@@ -20,13 +20,14 @@
     "test:unit": "vitest run --project unit",
     "test:budget": "vitest run --project context-budget",
     "test:int": "vitest run --project integration",
-    "test:e2e": "node -e \"console.error('No E2E suites yet: Playwright arrives with S1.2.'); process.exit(1)\"",
+    "test:e2e": "pnpm --filter @crm/staff --filter @crm/public run build && playwright test",
     "check": "pnpm lint && pnpm typecheck && pnpm test:unit && pnpm test:budget",
     "db:migrate": "pnpm --fail-if-no-match --filter @crm/db run migrate"
   },
   "devDependencies": {
     "@crm/config": "workspace:*",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.64.0",
     "@types/node": "^24.19.2",
     "eslint": "^10.12.0",
     "globals": "^17.13.0",

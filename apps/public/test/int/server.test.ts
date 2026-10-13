@@ -3,7 +3,8 @@ import { startTestDatabase, type TestDatabase, withClient } from "@crm/db/testin
 import {
   buildNextApp,
   cspNonce,
-  hasThemeBootInHead,
+  htmlAttributes,
+  inlineHeadScripts,
   type RunningNextServer,
   scriptsWithoutNonce,
   scriptTags,
@@ -31,8 +32,14 @@ afterAll(async () => {
   await db.stop();
 });
 
-function get(pathname: string): Promise<Response> {
-  return fetch(`${server.origin}${pathname}`, { redirect: "manual" });
+function get(pathname: string, headers: Record<string, string> = {}): Promise<Response> {
+  return fetch(`${server.origin}${pathname}`, { redirect: "manual", headers });
+}
+
+async function attributes(pathname: string): Promise<Record<string, string>> {
+  const response = await get(pathname);
+  expect(response.status, server.output()).toBe(200);
+  return htmlAttributes(await response.text());
 }
 
 function frameAncestors(response: Response): string[] {
@@ -45,7 +52,7 @@ function frameAncestors(response: Response): string[] {
 
 describe("public pages", () => {
   it("may be framed only by PUBLIC_FRAME_ANCESTORS", async () => {
-    const response = await get("/");
+    const response = await get("/nb");
     expect(response.status, server.output()).toBe(200);
     const csp = response.headers.get("content-security-policy") ?? "";
     expect(frameAncestors(response)).toEqual([EXPECTED_FRAME_ANCESTORS]);
@@ -57,20 +64,37 @@ describe("public pages", () => {
     expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
   });
 
-  it("chooses the language by URL only", async () => {
-    const english = { headers: { "accept-language": "en-US,en;q=0.9" }, redirect: "manual" } as const;
-    expect(await (await fetch(`${server.origin}/`, english)).text()).toMatch(/<html[^>]*lang="nb"/);
-    expect(await (await get("/en")).text()).toMatch(/<html[^>]*lang="en"/);
+  it("chooses the language by URL: /nb and /en (en-GB); a bare / goes by Accept-Language, without cookies", async () => {
+    expect(await attributes("/nb")).toMatchObject({ lang: "nb", "data-theme": "system" });
+    expect(await attributes("/en")).toMatchObject({ lang: "en-GB", "data-theme": "system" });
+    const english = await get("/", { "accept-language": "en-US,en;q=0.9" });
+    expect(english.status).toBe(307);
+    expect(new URL(english.headers.get("location") ?? "", server.origin).pathname).toBe("/en");
+    const norwegian = await get("/?theme=dark");
+    expect(new URL(norwegian.headers.get("location") ?? "", server.origin).pathname).toBe("/nb");
+    expect(new URL(norwegian.headers.get("location") ?? "", server.origin).search).toBe("?theme=dark");
+    for (const response of [english, norwegian, await get("/nb"), await get("/en/unknown")]) {
+      expect(response.headers.get("set-cookie")).toBeNull();
+    }
   });
 
-  it.each(["/", "/en", "/en/unknown"])("%s: every script carries the header nonce; theme boots in <head>", async (url) => {
+  it("takes the theme from ?theme through the internal [theme] segment, whitelisted", async () => {
+    expect(await attributes("/en?theme=dark")).toMatchObject({ lang: "en-GB", "data-theme": "dark" });
+    expect(await attributes("/nb?theme=light")).toMatchObject({ lang: "nb", "data-theme": "light" });
+    expect(await attributes("/nb?theme=purple")).toMatchObject({ "data-theme": "system" });
+    // The internal segment is not reachable from outside: /nb/dark is just an unknown page.
+    expect((await get("/nb/dark")).status).toBe(404);
+  });
+
+  it.each(["/nb", "/en?theme=dark", "/en/unknown"])("%s: every script carries the header nonce; no theme script", async (url) => {
     const response = await get(url);
     const nonce = cspNonce(response) ?? "";
     const html = await response.text();
     expect(nonce).not.toBe("");
     expect(scriptTags(html).length).toBeGreaterThan(0);
     expect(scriptsWithoutNonce(html, nonce)).toEqual([]);
-    expect(hasThemeBootInHead(html, nonce)).toBe(true);
+    expect(inlineHeadScripts(html)).toEqual([]);
+    expect(html).not.toContain("localStorage");
   });
 
   it.each(["/t/a.b.c", "/en/x.y", "/nb/t/eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl"])(
@@ -80,13 +104,15 @@ describe("public pages", () => {
     },
   );
 
-  it("renders the localized 404 on the server (expired or invalid links)", async () => {
-    const response = await get("/en/t/a.b.c");
+  it("renders the localized, themed 404 on the server (expired or invalid links)", async () => {
+    const response = await get("/en/t/a.b.c?theme=dark");
     expect(response.status).toBe(404);
     const html = await response.text();
-    expect(html).toMatch(/<html[^>]*lang="en"/);
+    expect(htmlAttributes(html)).toMatchObject({ lang: "en-GB", "data-theme": "dark" });
     expect(html).toContain(en.notFound.title);
-    expect(await (await get("/unknown")).text()).toMatch(/<html[^>]*lang="nb"/);
+    const norwegian = await get("/nb/unknown");
+    expect(norwegian.status).toBe(404);
+    expect(htmlAttributes(await norwegian.text())).toMatchObject({ lang: "nb", "data-theme": "system" });
   });
 });
 

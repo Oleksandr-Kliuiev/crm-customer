@@ -1,11 +1,13 @@
 import type shared from "@crm/ui/messages/nb.json";
+import type { FORMATS } from "@crm/ui/formats";
+import type { IntlLocale } from "@crm/ui/locales";
 import type messages from "./messages/nb.json";
-import type { routing } from "./src/i18n/routing.ts";
 
 declare module "next-intl" {
   interface AppConfig {
-    Locale: (typeof routing.locales)[number];
+    Locale: IntlLocale;
     Messages: typeof shared & typeof messages;
+    Formats: typeof FORMATS;
   }
 }
 

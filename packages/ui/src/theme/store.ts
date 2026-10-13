@@ -1,75 +1,61 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { isThemePreference, THEME_STORAGE_KEY, type ThemePreference } from "./preference.ts";
+import { THEME_COOKIE, writePreferenceCookie } from "../preferences/cookies.ts";
+import { resolveThemePreference, type ThemePreference } from "./preference.ts";
 
-const DARK_QUERY = "(prefers-color-scheme: dark)";
+/**
+ * Where a theme choice is remembered: staff keeps it in the `crm_theme` cookie (read by the server for the next
+ * page); public keeps it in the `?theme` query of the current URL (no cookies, design-system §11).
+ */
+export type ThemePersistence = "cookie" | "query";
+
 const listeners = new Set<() => void>();
 
+/** The server renders the preference into `<html data-theme>`; the DOM is the single source of truth. */
 function readPreference(): ThemePreference {
-  try {
-    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemePreference(stored) ? stored : "system";
-  } catch {
-    return "system";
-  }
+  return resolveThemePreference(document.documentElement.getAttribute("data-theme"));
 }
 
-/** Applies the preference to <html> without animating every colour transition on the page. */
+/** Applies the preference to `<html data-theme>`; `data-theme-switching` stops colour transitions for one frame. */
 function applyPreference(preference: ThemePreference): void {
-  const dark = preference === "dark" || (preference === "system" && window.matchMedia(DARK_QUERY).matches);
   const root = document.documentElement;
-  const freeze = document.createElement("style");
-  freeze.textContent = "*,*::before,*::after{transition:none!important}";
-  document.head.appendChild(freeze);
-  root.classList.toggle("dark", dark);
-  root.classList.toggle("light", !dark);
-  root.style.colorScheme = dark ? "dark" : "light";
-  // Force a style flush before re-enabling transitions.
+  root.setAttribute("data-theme-switching", "");
+  root.setAttribute("data-theme", preference);
+  // Force a style flush with transitions off before re-enabling them.
   window.getComputedStyle(root).getPropertyValue("color-scheme");
   requestAnimationFrame(() => {
-    freeze.remove();
+    root.removeAttribute("data-theme-switching");
   });
 }
 
-function notify(): void {
-  for (const listener of listeners) listener();
+function persist(preference: ThemePreference, persistence: ThemePersistence): void {
+  if (persistence === "cookie") {
+    writePreferenceCookie(THEME_COOKIE, preference);
+    return;
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.set("theme", preference);
+  window.history.replaceState(window.history.state, "", url);
 }
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  const media = window.matchMedia(DARK_QUERY);
-  const onSystemChange = () => {
-    if (readPreference() === "system") applyPreference("system");
-    listener();
-  };
-  // Keeps tabs of the same app in sync.
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== THEME_STORAGE_KEY) return;
-    applyPreference(readPreference());
-    listener();
-  };
-  media.addEventListener("change", onSystemChange);
-  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(listener);
-    media.removeEventListener("change", onSystemChange);
-    window.removeEventListener("storage", onStorage);
   };
 }
 
-export function setThemePreference(preference: ThemePreference): void {
-  try {
-    if (preference === "system") window.localStorage.removeItem(THEME_STORAGE_KEY);
-    else window.localStorage.setItem(THEME_STORAGE_KEY, preference);
-  } catch {
-    // Storage blocked: the choice still applies for this page view.
-  }
+export function setThemePreference(preference: ThemePreference, persistence: ThemePersistence): void {
   applyPreference(preference);
-  notify();
+  persist(preference, persistence);
+  for (const listener of listeners) listener();
 }
 
-/** Current preference; "system" during server rendering and hydration. */
+/**
+ * Current preference. While hydrating it is "system"; the toggle only shows it inside its closed-by-default menu,
+ * so the brief server value never reaches the screen.
+ */
 export function useThemePreference(): ThemePreference {
   return useSyncExternalStore(subscribe, readPreference, () => "system");
 }
