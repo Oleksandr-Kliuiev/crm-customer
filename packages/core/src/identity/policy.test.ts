@@ -12,6 +12,7 @@ const EXPECTED: Readonly<Record<AppRole, readonly Action[]>> = {
     "admin.users.view",
     "admin.sessions.revoke",
     "admin.audit.view",
+    "documents.read",
   ],
   Advisor: ["staff.enter", "workspace.enter", "dashboard.view"],
   Viewer: ["staff.enter", "workspace.enter", "dashboard.view"],

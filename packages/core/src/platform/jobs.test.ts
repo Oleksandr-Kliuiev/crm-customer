@@ -1,15 +1,17 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { describe, expect, it } from "vitest";
 import { isDomainError } from "./errors.ts";
-import { jobs } from "./jobs.ts";
+import { createPlatformJobs } from "./jobs.ts";
 import { type JobContext, TASK_NAME } from "./jobs/define.ts";
 import { createLogger } from "./logger/logger.ts";
 
 function context(lines: string[]): JobContext {
   const logger = createLogger({ level: "info", service: "test", sink: (line) => lines.push(line) });
   // platform.ping never touches the database.
-  return { logger, db: {} as NodePgDatabase, ports: { graph: null }, jobId: "1", attempt: 1, maxAttempts: 3 };
+  return { logger, db: {} as NodePgDatabase, ports: { graph: null, storage: null, scanner: null }, jobId: "1", attempt: 1, maxAttempts: 3 };
 }
+
+const jobs = createPlatformJobs();
 
 describe("platform jobs", () => {
   it("names follow the <module>.<action> pattern", () => {
@@ -29,5 +31,19 @@ describe("platform jobs", () => {
     expect(isDomainError(error)).toBe(true);
     expect(JSON.stringify(error)).not.toContain("a@b.no");
     expect(String(error)).not.toContain("a@b.no");
+  });
+
+  it("schedules the heartbeat every minute and the scan sweep every 5 minutes", () => {
+    expect(jobs["platform.heartbeat"]?.schedule).toEqual({ crontab: "* * * * *" });
+    expect(jobs["files.scan"]?.schedule).toEqual({ crontab: "*/5 * * * *" });
+  });
+
+  it("files.scan validates the document id and is a no-op without storage or scanner", async () => {
+    const scan = jobs["files.scan"];
+    const error: unknown = await scan?.run({ documentId: "../x" }, context([])).catch((caught: unknown) => caught);
+    expect(isDomainError(error)).toBe(true);
+    const lines: string[] = [];
+    await scan?.run({}, context(lines));
+    expect(lines.some((line) => line.includes("files.scan.not_configured"))).toBe(true);
   });
 });

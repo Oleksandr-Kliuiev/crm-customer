@@ -7,7 +7,10 @@
     "./entra": "./entra/index.ts",
     "./entra/testing": "./entra/testing.ts",
     "./graph": "./graph/index.ts",
-    "./graph/dev-directory": "./graph/fixtures/dev-directory.ts"
+    "./graph/dev-directory": "./graph/fixtures/dev-directory.ts",
+    "./scanner": "./scanner/index.ts",
+    "./scanner/testing": "./scanner/testing.ts",
+    "./storage": "./storage/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

@@ -2,8 +2,12 @@ import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { opsStatus } from "./schema.ts";
 
-/** Known rows of `ops_status`; each has one writer. */
-export const OPS_STATUS_KEYS = ["entra_credentials"] as const;
+/**
+ * Known rows of `ops_status`; each has one writer: `entra_credentials` (`entra.credentials.check`),
+ * `worker_heartbeat` (`platform.heartbeat`, every minute; the restore test measures RPO by it) and `scanner`
+ * (`files.scan`: clamd reachable, signature date and whether it is older than the limit).
+ */
+export const OPS_STATUS_KEYS = ["entra_credentials", "worker_heartbeat", "scanner"] as const;
 export type OpsStatusKey = (typeof OPS_STATUS_KEYS)[number];
 
 /** JSON value of a status row: identifiers, codes, counts and dates only (no personal data). */

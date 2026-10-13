@@ -7,6 +7,10 @@ export const RETENTION_CATEGORIES = [
   "audit.log",
   /** Departed staff (`users` deactivated by roles.sync): anonymized; keep_for is a client decision (backlog 31). */
   "staff.departed",
+  /** `infected` and `failed` uploads (file in quarantine and row); 30 days, seeded by migration 0010. */
+  "files.quarantine",
+  /** Files in `files/exports/` (data-subject exports); 7 days, seeded by migration 0010. */
+  "files.exports",
 ] as const;
 export type RetentionCategory = (typeof RETENTION_CATEGORIES)[number];
 

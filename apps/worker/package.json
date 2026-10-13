@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --watch --watch-preserve-output src/main.ts",
     "start": "node src/main.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "files:ingest": "node --env-file-if-exists=../../.env src/files-ingest.ts"
   },
   "dependencies": {
     "@crm/core": "workspace:*",

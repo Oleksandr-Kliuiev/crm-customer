@@ -10,6 +10,7 @@ export const ACTIONS = [
   "admin.sessions.revoke",
   "admin.audit.view",
   "jury.assignments.view",
+  "documents.read",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -23,6 +24,8 @@ const MATRIX: Readonly<Record<Action, readonly AppRole[]>> = {
   "admin.sessions.revoke": ["Admin"],
   "admin.audit.view": ["Admin"],
   "jury.assignments.view": ["Jury"],
+  /** Downloads through `/api/documents/[id]` (S1.3 step 3): Admin only until the S2 modules widen it per document. */
+  "documents.read": ["Admin"],
 };
 
 /** Who acts: the effective roles of a session (empty when the user is inactive or roles are stale). */

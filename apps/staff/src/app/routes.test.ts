@@ -41,6 +41,14 @@ describe("staff route guard (invariant 1)", () => {
     expect(routeFiles).toEqual(expect.arrayContaining(["(staff)/page.tsx", "api/auth/[...all]/route.ts"]));
   });
 
+  it("guards file downloads like any other handler (S1-contracts §5: not on the allowlist)", () => {
+    expect(routeFiles).toContain("api/documents/[id]/route.ts");
+    expect(ALLOWLIST).not.toHaveProperty(["api/documents/[id]/route.ts"]);
+    const entries = entryPoints(parse(path.join(APP_DIR, "api/documents/[id]/route.ts")), "route");
+    expect(entries.map((entry) => entry.name)).toEqual(["GET"]);
+    expect(unguarded(entries)).toEqual([]);
+  });
+
   it("keeps the allowlist free of stale entries", () => {
     expect(Object.keys(ALLOWLIST).filter((file) => !appFiles.includes(file))).toEqual([]);
   });

@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { startTestDatabase, type TestDatabase, withClient } from "@crm/db/testing";
 import { DEV_CLIENT_ID, DEV_TENANT_ID, devPersona } from "@crm/integrations/graph/dev-directory";
@@ -153,6 +156,7 @@ describe("staff sign-in guard", () => {
 describe("sign-in through the mock Entra ID on the standalone server", () => {
   let mock: MockOidc;
   let app: RunningNextServer;
+  const storageDir = mkdtempSync(path.join(tmpdir(), "crm-staff-files-"));
 
   beforeAll(async () => {
     const port = await freePort();
@@ -163,13 +167,21 @@ describe("sign-in through the mock Entra ID on the standalone server", () => {
       tenantId: DEV_TENANT_ID,
       clientId: DEV_CLIENT_ID,
     });
-    const env = { ...db.env, BETTER_AUTH_URL: origin, ENTRA_AUTHORITY: mock.authority, ENTRA_CLIENT_SECRET: "flow-client-secret" };
+    const env = {
+      ...db.env,
+      BETTER_AUTH_URL: origin,
+      ENTRA_AUTHORITY: mock.authority,
+      ENTRA_CLIENT_SECRET: "flow-client-secret",
+      STORAGE_INBOX_STAFF_DIR: path.join(storageDir, "inbox-staff"),
+      STORAGE_FILES_DIR: path.join(storageDir, "files"),
+    };
     app = await startStandaloneServer(appDir, env, { port });
   });
 
   afterAll(async () => {
     await app.stop();
     await mock.stop();
+    rmSync(storageDir, { recursive: true, force: true });
   });
 
   async function signInAs(persona: string): Promise<CookieJar> {
@@ -229,6 +241,48 @@ describe("sign-in through the mock Entra ID on the standalone server", () => {
       expect(denied.status).toBe(307);
       expect(denied.headers.get("location")).toBe(`/no-access?action=${action}`);
     }
+  });
+
+  it("serves clean documents to an Admin only, as attachments with the download headers (S1.3 §6 check 8)", async () => {
+    const content = Buffer.from("%PDF-1.7\nclean\n");
+    const sha = createHash("sha256").update(content).digest("hex");
+    const [clean, pending, failed] = ["0199a1b2-c3d4-7e5f-8a9b-000000000001", "0199a1b2-c3d4-7e5f-8a9b-000000000002", "0199a1b2-c3d4-7e5f-8a9b-000000000003"];
+    mkdirSync(path.join(storageDir, "files", "files"), { recursive: true });
+    writeFileSync(path.join(storageDir, "files", "files", clean), content);
+    await withClient(db.urls.admin, async (client) => {
+      const insert = `insert into documents (id, storage_path, source, sha256, size_bytes, content_type, original_name, status,
+          scanned_sha256, scanned_at, failure_reason) values ($1, $2, 'inbox-staff', $3, $4, $5, $6, $7, $8, $9, $10)`;
+      await client.query(insert, [clean, `files/files/${clean}`, sha, content.length, "application/pdf", "Søknad.pdf", "clean", sha, new Date(), null]);
+      await client.query(insert, [pending, `quarantine/${pending}`, sha, content.length, null, "a.pdf", "pending", null, null, null]);
+      await client.query(insert, [failed, `quarantine/${failed}`, sha, content.length, null, "b.pdf", "failed", null, null, "encrypted"]);
+    });
+    const expectDownloadHeaders = (response: Response) => {
+      expect(response.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(response.headers.has("strict-transport-security")).toBe(false);
+    };
+    const anonymous = await page(`/api/documents/${clean}`, new CookieJar());
+    expect(anonymous.status).toBe(401);
+    expectDownloadHeaders(anonymous);
+
+    const admin = await signInAs("admin");
+    const download = await page(`/api/documents/${clean}`, admin);
+    expect(download.status, app.output()).toBe(200);
+    expectDownloadHeaders(download);
+    expect(download.headers.get("content-disposition")).toBe("attachment; filename=\"S_knad.pdf\"; filename*=UTF-8''S%C3%B8knad.pdf");
+    expect(createHash("sha256").update(Buffer.from(await download.arrayBuffer())).digest("hex")).toBe(sha);
+    const scanning = await page(`/api/documents/${pending}`, admin);
+    expect(scanning.status).toBe(409);
+    expectDownloadHeaders(scanning);
+    for (const id of [failed, "0199a1b2-c3d4-7e5f-8a9b-000000000009", "not-a-uuid"]) {
+      expect((await page(`/api/documents/${id}`, admin)).status, id).toBe(404);
+    }
+
+    const advisor = await signInAs("advisor");
+    const forbidden = await page(`/api/documents/${clean}`, advisor);
+    expect(forbidden.status).toBe(403);
+    expectDownloadHeaders(forbidden);
   });
 
   it("starts a jury-only guest on Mine vurderinger", async () => {

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { apiSecurityHeaders, staticSecurityHeaders } from "@crm/web/security";
+import { apiSecurityHeaders, downloadSecurityHeaders, staticSecurityHeaders } from "@crm/web/security";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
@@ -19,12 +19,14 @@ const nextConfig: NextConfig = {
   turbopack: { root: monorepoRoot },
   poweredByHeader: false,
   reactStrictMode: true,
-  transpilePackages: ["@crm/core", "@crm/db", "@crm/ui", "@crm/web"],
+  transpilePackages: ["@crm/core", "@crm/db", "@crm/integrations", "@crm/ui", "@crm/web"],
   serverExternalPackages: ["pg"],
   headers() {
     return Promise.resolve([
       { source: "/:path*", headers: staticSecurityHeaders("staff") },
       { source: "/api/:path*", headers: apiSecurityHeaders() },
+      // After the /api rule: the last matching value wins (file downloads, S1.3 step 3).
+      { source: "/api/documents/:path*", headers: downloadSecurityHeaders() },
     ]);
   },
 };

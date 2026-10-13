@@ -42,6 +42,21 @@ export function staticSecurityHeaders(app: WebApp): HeaderEntry[] {
   return headers;
 }
 
+/** CSP of file downloads: nothing may load, and a document opened anyway runs sandboxed (conventions §5). */
+export const DOWNLOAD_CSP = "default-src 'none'; sandbox";
+
+/**
+ * Headers for staff file downloads (`/api/documents/*`, S1.3 step 3). Listed in next.config after the `/api/*` rule,
+ * which they override (Next.js applies the last matching value; config headers also win over the route's own).
+ */
+export function downloadSecurityHeaders(): HeaderEntry[] {
+  return [
+    { key: "Content-Security-Policy", value: DOWNLOAD_CSP },
+    { key: "X-Content-Type-Options", value: "nosniff" },
+    { key: "Cache-Control", value: "private, no-store" },
+  ];
+}
+
 /** Headers for `/api/*`: data only, never cached by shared caches. */
 export function apiSecurityHeaders(): HeaderEntry[] {
   return [

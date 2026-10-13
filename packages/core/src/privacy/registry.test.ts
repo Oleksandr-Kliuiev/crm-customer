@@ -48,8 +48,9 @@ describe("PII registry", () => {
     }
   });
 
-  it("registers the identity fields of S1-contracts §1.1", () => {
+  it("registers the identity fields of S1-contracts §1.1 and the uploaded file names (S1.3 step 3)", () => {
     expect(registeredPiiColumns()).toEqual([
+      "documents.original_name",
       "sessions.ip_hash",
       "sessions.user_agent_hash",
       "users.display_name",

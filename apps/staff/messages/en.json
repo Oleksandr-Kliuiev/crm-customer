@@ -196,7 +196,8 @@
         "admin_users_view": "Users and roles",
         "admin_sessions_revoke": "ending sessions",
         "admin_audit_view": "Audit log",
-        "jury_assignments_view": "My reviews"
+        "jury_assignments_view": "My reviews",
+        "documents_read": "Documents"
       }
     }
   }

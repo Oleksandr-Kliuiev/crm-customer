@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiSecurityHeaders, staticSecurityHeaders } from "./headers.ts";
+import { apiSecurityHeaders, downloadSecurityHeaders, staticSecurityHeaders } from "./headers.ts";
 
 const asMap = (entries: { key: string; value: string }[]) => new Map(entries.map((e) => [e.key.toLowerCase(), e.value]));
 
@@ -23,5 +23,12 @@ describe("staticSecurityHeaders", () => {
     const headers = asMap(apiSecurityHeaders());
     expect(headers.get("cache-control")).toBe("no-store");
     expect(headers.get("content-security-policy")).toContain("default-src 'none'");
+  });
+
+  it("file downloads are sandboxed, never sniffed and kept out of every cache", () => {
+    const headers = asMap(downloadSecurityHeaders());
+    expect(headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+    expect(headers.get("x-content-type-options")).toBe("nosniff");
+    expect(headers.get("cache-control")).toBe("private, no-store");
   });
 });

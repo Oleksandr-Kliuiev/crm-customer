@@ -21,11 +21,16 @@ export {
   loadConfig,
   type MigrateConfig,
   type PublicConfig,
+  type PublicStorageConfig,
+  type ScannerConfig,
   type StaffAuthConfig,
   type StaffConfig,
+  type StaffStorageConfig,
   type WorkerConfig,
   type WorkerGraphConfig,
+  type WorkerStorageConfig,
 } from "./config/load.ts";
+export { DEFAULT_MAX_SIGNATURE_AGE_HOURS, SCANNER_ADAPTERS, type ScannerAdapterKind } from "./config/files.ts";
 export { parseFrameAncestors } from "./config/frame-ancestors.ts";
 export { requireSecrets } from "./config/secrets.ts";
 export {
@@ -77,8 +82,31 @@ export {
   readOpsStatus,
   writeOpsStatus,
 } from "./ops-status.ts";
-export { opsStatus } from "./schema.ts";
-export { jobs as platformJobs } from "./jobs.ts";
+export { documents, opsStatus } from "./schema.ts";
+export { createPlatformJobs, FILES_SCAN_CRONTAB, HEARTBEAT_CRONTAB, type PlatformJobOptions } from "./jobs.ts";
+export {
+  deleteDocument,
+  DOCUMENT_FAILURE_REASONS,
+  DOCUMENT_STATUSES,
+  type DocumentFailureReason,
+  type DocumentForDownload,
+  type DocumentStatus,
+  findDocumentForDownload,
+} from "./files/documents.ts";
+export {
+  type EnqueueScan,
+  enqueueScanAsWorker,
+  type IngestedDocument,
+  ingestDocument,
+  type IngestInput,
+  MAX_ORIGINAL_NAME_LENGTH,
+  MAX_UPLOAD_BYTES,
+  normalizeOriginalName,
+} from "./files/ingest.ts";
+export { checkFileType, MAGIC_HEAD_BYTES, type TypeCheck } from "./files/magic.ts";
+export { documentsPii } from "./files/pii.ts";
+export { purgeExports, purgeRejectedDocuments } from "./files/retention.ts";
+export { runScan, SCAN_POLICY, type ScanDeps, type ScanOutcome, type ScanRunResult } from "./files/scan.ts";
 export {
   type ErasureReport,
   type EraseHook,

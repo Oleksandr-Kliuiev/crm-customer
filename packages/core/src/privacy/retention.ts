@@ -2,7 +2,16 @@ import { purgeAuditBefore } from "../audit/index.ts";
 import { identityPii, listDeactivatedUserIds } from "../identity/index.ts";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { DomainError, type Logger, purgeFailedJobs, serializeError, type SqlExecutor } from "../platform/index.ts";
+import type { StoragePort } from "@crm/integrations/storage";
+import {
+  DomainError,
+  type Logger,
+  purgeExports,
+  purgeFailedJobs,
+  purgeRejectedDocuments,
+  serializeError,
+  type SqlExecutor,
+} from "../platform/index.ts";
 import type { RetentionCategory } from "./categories.ts";
 
 export interface RetentionResult {
@@ -10,6 +19,10 @@ export interface RetentionResult {
   readonly usersAnonymized: number | null;
   /** Permanently failed queue jobs older than FAILED_JOB_KEEP_DAYS (14 days), deleted; null if that step failed. */
   readonly failedJobsPurged: number | null;
+  /** Infected and failed uploads deleted (file and row); null if skipped or failed. */
+  readonly rejectedFilesPurged: number | null;
+  /** Expired files in `files/exports/` deleted; null if skipped or failed. */
+  readonly exportsPurged: number | null;
   /** Categories skipped because no rule exists yet (nothing is deleted without a rule). */
   readonly skipped: readonly RetentionCategory[];
 }
@@ -44,13 +57,17 @@ async function anonymizeDepartedStaff(db: NodePgDatabase, cutoff: Date, correlat
 
 /**
  * Applies the retention rules (daily job `privacy.retention`): purges audit_log older than `audit.log.keep_for`
- * and anonymizes staff deactivated longer than `staff.departed.keep_for`. A category without a rule is skipped.
+ * and anonymizes staff deactivated longer than `staff.departed.keep_for`; deletes rejected uploads
+ * (`files.quarantine`) and expired exports (`files.exports`). A category without a rule (or, for files, without the
+ * storage port) is skipped.
  * Permanently failed queue jobs are deleted after a fixed 14 days (an operational limit, not a client rule).
  * Categories run independently; if any fails, the others still run and the job fails afterwards (and retries).
  */
 export interface RetentionRun {
   readonly correlationId: string;
   readonly logger: Logger;
+  /** The worker's storage; without it the file categories are skipped. */
+  readonly storage?: StoragePort | null;
   readonly now?: Date;
 }
 
@@ -62,6 +79,9 @@ export async function applyRetention(db: NodePgDatabase, run: RetentionRun): Pro
   let auditPurged: number | null = null;
   let usersAnonymized: number | null = null;
   let failedJobsPurged: number | null = null;
+  let rejectedFilesPurged: number | null = null;
+  let exportsPurged: number | null = null;
+  const storage = run.storage ?? null;
 
   try {
     const rule = await ruleFor(db, "audit.log", now);
@@ -85,8 +105,24 @@ export async function applyRetention(db: NodePgDatabase, run: RetentionRun): Pro
     logger.error("privacy.retention.failed", { category: "jobs.failed", error: serializeError(error) });
     failed.push("jobs.failed");
   }
+  try {
+    const rule = await ruleFor(db, "files.quarantine", now);
+    if (rule === null || rule.action !== "delete" || storage === null) skipped.push("files.quarantine");
+    else rejectedFilesPurged = await purgeRejectedDocuments(db, storage, rule.cutoff);
+  } catch (error) {
+    logger.error("privacy.retention.failed", { category: "files.quarantine", error: serializeError(error) });
+    failed.push("files.quarantine");
+  }
+  try {
+    const rule = await ruleFor(db, "files.exports", now);
+    if (rule === null || rule.action !== "delete" || storage === null) skipped.push("files.exports");
+    else exportsPurged = await purgeExports(storage, rule.cutoff);
+  } catch (error) {
+    logger.error("privacy.retention.failed", { category: "files.exports", error: serializeError(error) });
+    failed.push("files.exports");
+  }
   if (failed.length > 0) {
     throw new DomainError("precondition_failed", "retention failed", { details: { categories: failed.join(",") } });
   }
-  return { auditPurged, usersAnonymized, failedJobsPurged, skipped };
+  return { auditPurged, usersAnonymized, failedJobsPurged, rejectedFilesPurged, exportsPurged, skipped };
 }

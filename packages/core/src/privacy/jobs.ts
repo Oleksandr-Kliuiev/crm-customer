@@ -9,11 +9,17 @@ export const jobs: JobMap = {
   "privacy.retention": defineJob(
     z.strictObject({}),
     async (_payload, context) => {
-      const result = await applyRetention(context.db, { correlationId: `job:${context.jobId}`, logger: context.logger });
+      const result = await applyRetention(context.db, {
+        correlationId: `job:${context.jobId}`,
+        logger: context.logger,
+        storage: context.ports.storage,
+      });
       context.logger.info("privacy.retention.done", {
         auditPurged: result.auditPurged,
         usersAnonymized: result.usersAnonymized,
         failedJobsPurged: result.failedJobsPurged,
+        rejectedFilesPurged: result.rejectedFilesPurged,
+        exportsPurged: result.exportsPurged,
         skipped: result.skipped.join(","),
       });
     },

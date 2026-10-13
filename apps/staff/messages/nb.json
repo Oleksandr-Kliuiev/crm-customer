@@ -196,7 +196,8 @@
         "admin_users_view": "Brukere og roller",
         "admin_sessions_revoke": "avslutte økter",
         "admin_audit_view": "Revisjonslogg",
-        "jury_assignments_view": "Mine vurderinger"
+        "jury_assignments_view": "Mine vurderinger",
+        "documents_read": "Dokumenter"
       }
     }
   }

@@ -1,4 +1,6 @@
 import type { GraphDirectoryPort } from "@crm/integrations/graph";
+import type { ScannerPort } from "@crm/integrations/scanner";
+import type { StoragePort } from "@crm/integrations/storage";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { z } from "zod";
 import { DomainError } from "../errors.ts";
@@ -10,6 +12,10 @@ import type { Logger } from "../logger/logger.ts";
  */
 export interface IntegrationPorts {
   readonly graph: GraphDirectoryPort | null;
+  /** The worker's storage zones (inboxes, quarantine, files; D20). */
+  readonly storage: StoragePort | null;
+  /** clamd or the local fake (D21). */
+  readonly scanner: ScannerPort | null;
 }
 
 /**

@@ -7,6 +7,14 @@ import {
   type StaffAuthConfig,
   type WorkerGraphConfig,
 } from "./entra.ts";
+import {
+  type PublicStorageConfig,
+  resolveScanner,
+  resolveStorage,
+  type ScannerConfig,
+  type StaffStorageConfig,
+  type WorkerStorageConfig,
+} from "./files.ts";
 import { parseFrameAncestors } from "./frame-ancestors.ts";
 import { parseInto } from "./parse.ts";
 import {
@@ -23,6 +31,7 @@ import { type Env, readUtf8, resolveSecrets, withoutFailedSecrets } from "./secr
 
 export type { Env } from "./secrets.ts";
 export type { EntraClientCredential, StaffAuthConfig, WorkerGraphConfig } from "./entra.ts";
+export type { PublicStorageConfig, ScannerConfig, StaffStorageConfig, WorkerStorageConfig } from "./files.ts";
 
 /**
  * The app's own connection (S1.3 §5: one form for every environment). The URL carries the LOGIN role's password,
@@ -43,11 +52,15 @@ export interface StaffConfig extends BaseConfig {
   readonly app: "staff";
   /** Null only locally before Entra is configured; required in test and prod. */
   readonly auth: StaffAuthConfig | null;
+  /** `inbox-staff` and `files` (read-only); null only locally without STORAGE_* (downloads answer 404). */
+  readonly storage: StaffStorageConfig | null;
 }
 
 export interface PublicConfig extends BaseConfig {
   readonly app: "public";
   readonly frameAncestors: readonly string[];
+  /** `inbox-public` (written by the upload forms of S2); null only locally without STORAGE_INBOX_PUBLIC_DIR. */
+  readonly storage: PublicStorageConfig | null;
 }
 
 export interface WorkerConfig extends BaseConfig {
@@ -57,6 +70,10 @@ export interface WorkerConfig extends BaseConfig {
    * the fixture directory (local only), or null locally when Entra is not configured.
    */
   readonly graph: WorkerGraphConfig | null;
+  /** Inboxes, quarantine and files; null only locally without STORAGE_* (`files.scan` then fails its precondition). */
+  readonly storage: WorkerStorageConfig | null;
+  /** clamd, the in-process fake (local only), or null locally without a scanner (files stay pending). */
+  readonly scanner: ScannerConfig | null;
 }
 
 export interface MigrateConfig extends BaseConfig {
@@ -103,6 +120,10 @@ export function loadConfig<A extends AppName>(app: A, rawEnv: Env = process.env)
   const database = resolveDatabase(app, env, issues);
   const auth = app === "staff" ? resolveStaffAuth(appEnv, env, rawEnv, issues, readUtf8) : null;
   const graph = app === "worker" ? resolveWorkerGraph(appEnv, env, issues, readUtf8) : null;
+  const staffStorage = app === "staff" ? resolveStorage("staff", appEnv, env, issues) : null;
+  const publicStorage = app === "public" ? resolveStorage("public", appEnv, env, issues) : null;
+  const workerStorage = app === "worker" ? resolveStorage("worker", appEnv, env, issues) : null;
+  const scanner = app === "worker" ? resolveScanner(appEnv, env, issues) : null;
 
   let frameAncestors: readonly string[] = [];
   if (app === "public") {
@@ -123,9 +144,9 @@ export function loadConfig<A extends AppName>(app: A, rawEnv: Env = process.env)
     database: Object.freeze(database),
   };
   const byApp: { [K in AppName]: () => ConfigByApp[K] } = {
-    staff: () => ({ ...common, app: "staff", auth: auth ?? null }),
-    public: () => ({ ...common, app: "public", frameAncestors }),
-    worker: () => ({ ...common, app: "worker", graph: graph ?? null }),
+    staff: () => ({ ...common, app: "staff", auth: auth ?? null, storage: staffStorage }),
+    public: () => ({ ...common, app: "public", frameAncestors, storage: publicStorage }),
+    worker: () => ({ ...common, app: "worker", graph: graph ?? null, storage: workerStorage, scanner }),
     migrate: () => ({ ...common, app: "migrate" }),
   };
   // TypeScript cannot narrow a mapped lookup by a generic key; the map above is exhaustive per app.

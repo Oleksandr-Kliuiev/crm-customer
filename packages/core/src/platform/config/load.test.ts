@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { ConfigError } from "../errors.ts";
 import { type Env, loadConfig } from "./load.ts";
 import { EXAMPLE_AUTH_SECRET, KNOWN_PLACEHOLDER_AUTH_SECRETS } from "./schema.ts";
+import { STACK_FILES_ENV } from "./test-env.ts";
 
 const localBase: Env = { APP_ENV: "local" };
 
@@ -22,6 +23,7 @@ function secretFile(name: string, content: string): string {
 }
 
 const prodBase: Env = {
+  ...STACK_FILES_ENV,
   APP_ENV: "prod",
   DATABASE_URL_STAFF_FILE: secretFile("db-staff", "postgres://crm_staff:pw@postgres:5432/crm\n"),
   DATABASE_URL_PUBLIC_FILE: secretFile("db-public", "postgres://crm_public:pw@postgres:5432/crm\n"),

@@ -2,6 +2,8 @@
 export { API_CSP, buildPageCsp, createNonce, type PageCspOptions } from "./csp.ts";
 export {
   apiSecurityHeaders,
+  DOWNLOAD_CSP,
+  downloadSecurityHeaders,
   type HeaderEntry,
   PERMISSIONS_POLICY,
   staticSecurityHeaders,

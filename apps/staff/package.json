@@ -13,6 +13,7 @@
   "dependencies": {
     "@crm/core": "workspace:*",
     "@crm/db": "workspace:*",
+    "@crm/integrations": "workspace:*",
     "@crm/ui": "workspace:*",
     "@crm/web": "workspace:*",
     "lucide-react": "^1.50.0",
@@ -24,7 +25,6 @@
   },
   "devDependencies": {
     "@crm/config": "workspace:*",
-    "@crm/integrations": "workspace:*",
     "@crm/oidc-mock": "workspace:*",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^24.19.2",

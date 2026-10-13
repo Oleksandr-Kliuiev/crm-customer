@@ -5,6 +5,7 @@ import { createTestCertificate } from "@crm/integrations/entra/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { ConfigError } from "../errors.ts";
 import { type Env, loadConfig } from "./load.ts";
+import { STACK_FILES_ENV } from "./test-env.ts";
 
 // S1.3 §6 check 3 (Entra parts): certificates only as files, client secret only with APP_ENV=local.
 const dir = mkdtempSync(join(tmpdir(), "crm-entra-config-"));
@@ -37,6 +38,7 @@ const localStaff: Env = {
   ...staffCommon,
 };
 const prodStaff: Env = {
+  ...STACK_FILES_ENV,
   APP_ENV: "prod",
   DATABASE_URL_STAFF_FILE: file("db-staff", "postgres://s:pw@postgres/crm"),
   BETTER_AUTH_SECRET_FILE: file("auth", "y".repeat(48)),
@@ -120,6 +122,7 @@ describe("staff Entra credential", () => {
 
 describe("worker Graph credential", () => {
   const workerEnv: Env = {
+    ...STACK_FILES_ENV,
     APP_ENV: "prod",
     DATABASE_URL_WORKER_FILE: file("db-worker", "postgres://w:pw@postgres/crm"),
     ENTRA_TENANT_ID: "00000000-0000-0000-0000-000000000001",

@@ -22,6 +22,7 @@ const POLICY_ACTION_MESSAGE = {
   "admin.sessions.revoke": "admin_sessions_revoke",
   "admin.audit.view": "admin_audit_view",
   "jury.assignments.view": "jury_assignments_view",
+  "documents.read": "documents_read",
 } as const satisfies Record<(typeof ACTIONS)[number], string>;
 
 /**

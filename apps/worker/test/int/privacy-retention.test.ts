@@ -60,7 +60,15 @@ afterAll(async () => {
 describe("privacy.retention", () => {
   it("anonymizes nobody while staff.departed has no rule", async () => {
     const result = await applyRetention(worker.db, { correlationId: "int-retention-0", logger });
-    expect(result).toEqual({ auditPurged: 0, usersAnonymized: null, failedJobsPurged: 0, skipped: ["staff.departed"] });
+    // Without the storage port the file categories (seeded by migration 0010) are skipped, not failed.
+    expect(result).toEqual({
+      auditPurged: 0,
+      usersAnonymized: null,
+      failedJobsPurged: 0,
+      rejectedFilesPurged: null,
+      exportsPurged: null,
+      skipped: ["staff.departed", "files.quarantine", "files.exports"],
+    });
     const [row] = await staff<{ email: string }>("select email from users where id = $1", [departed]);
     expect(row?.email).not.toBe(anonymizedEmail(departed));
   });

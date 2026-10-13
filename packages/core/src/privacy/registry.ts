@@ -1,11 +1,11 @@
 import { identityPii } from "../identity/index.ts";
-import type { PiiModuleRegistry, SqlExecutor } from "../platform/index.ts";
+import { documentsPii, type PiiModuleRegistry, type SqlExecutor } from "../platform/index.ts";
 
 /**
  * All module PII registries (S1-contracts §1.3). A module with personal data adds its `<module>/pii.ts` registry
  * here; `registry.test.ts` fails when a column marked with `pii()` in any schema.ts is missing or vice versa.
  */
-export const PII_REGISTRIES: readonly PiiModuleRegistry[] = [identityPii];
+export const PII_REGISTRIES: readonly PiiModuleRegistry[] = [identityPii, documentsPii];
 
 /** `table.column` of every registered personal field. */
 export function registeredPiiColumns(registries: readonly PiiModuleRegistry[] = PII_REGISTRIES): string[] {

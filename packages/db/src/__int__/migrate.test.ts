@@ -141,12 +141,13 @@ describe("grants (contracts §2)", () => {
     });
   });
 
-  it("give app_staff its enqueue function, the identity tables (no DELETE on users), audit and privacy", async () => {
+  it("give app_staff its enqueue function, the identity tables (no DELETE on users), audit, privacy and documents (read)", async () => {
     await withClient(db.urls.admin, async (admin) => {
       expect(await grantsOf(admin, "app_staff")).toEqual([
         "function queue.enqueue_staff(text,jsonb,text): EXECUTE",
         "relation public.accounts: DELETE,INSERT,SELECT,UPDATE",
         "relation public.audit_log: SELECT",
+        "relation public.documents: SELECT",
         "relation public.erasure_log: SELECT",
         "relation public.retention_rules: INSERT,SELECT,UPDATE",
         "relation public.sessions: DELETE,INSERT,SELECT,UPDATE",
@@ -158,7 +159,7 @@ describe("grants (contracts §2)", () => {
     });
   });
 
-  it("give app_worker the queue log, Graphile Worker's schema, what roles.sync, privacy.retention and ops_status need", async () => {
+  it("give app_worker the queue log, Graphile Worker's schema, what roles.sync, privacy.retention, ops_status and files.scan need", async () => {
     const grants = await withClient(db.urls.admin, (admin) => grantsOf(admin, "app_worker"));
     const inQueue = grants.filter((grant) => / queue[.:]/.test(grant));
     expect(inQueue).toEqual(["relation queue.enqueue_log: DELETE,SELECT", "schema queue: USAGE"]);
@@ -170,6 +171,7 @@ describe("grants (contracts §2)", () => {
       "function audit.purge_before(timestamp with time zone,text): EXECUTE",
       "function privacy.anonymize_user(uuid,text): EXECUTE",
       "relation public.audit_log: SELECT",
+      "relation public.documents: DELETE,INSERT,SELECT,UPDATE",
       "relation public.erasure_log: INSERT,SELECT",
       "relation public.ops_status: INSERT,SELECT,UPDATE",
       "relation public.retention_rules: SELECT",
