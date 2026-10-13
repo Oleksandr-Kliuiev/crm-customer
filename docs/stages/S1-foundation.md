@@ -45,11 +45,11 @@
 
 - `pnpm install --frozen-lockfile && pnpm check` — зелёные.
 - `docker compose up -d && pnpm db:migrate && pnpm test:int` — зелёные, в том числе:
-  - задачу `submission.process`, поставленную `queue.enqueue_public` в транзакции под `app_public`, выполняет worker;
-    при откате транзакции задачи нет; повтор с тем же ключом не создаёт вторую задачу;
+  - задачу `platform.ping`, поставленную `queue.enqueue_public` в транзакции под `app_public`, выполняет worker;
+    при откате транзакции задачи нет; повтор с тем же ключом возвращает тот же `job_id`;
   - из `app_public` отклоняются: задача вне белого списка, payload с лишними полями, прямой вызов `graphile_worker.add_job`;
   - повторный `pnpm db:migrate` ничего не меняет;
-  - `app_public` не читает таблицы `identity` и `audit_log`.
+  - гранты S1.1 — только на объекты платформы (contracts §2).
 - `pnpm dev`: `GET /api/healthz` → 200 у staff и public; `/api/readyz` → 503 при остановленной БД.
 - Интеграционный тест заголовков: staff — `frame-ancestors 'none'`, public — значение `PUBLIC_FRAME_ANCESTORS`.
 - Образы трёх приложений собираются и запускаются не от root.
@@ -62,7 +62,8 @@
 - **Первым делом — спайк** Better Auth + Entra ID (time-box 3 ч): single-tenant через `tenantId`; claim `roles` →
   поле пользователя при каждом входе (`overrideUserInfoOnSignIn`); вход B2B-гостя, распознавание гостя (optional claim
   `acct`), наличие claim `email` у гостей с одноразовым кодом; отзыв сессий; выход из Entra; переименование моделей
-  в `users`/`sessions`/`accounts`/`verifications`; идентификация по `oid` + `tid`.
+  в `users`/`sessions`/`accounts`/`verifications`; идентификация по `oid` + `tid`; claim `email` или `preferred_username`
+  у всех типов учёток; database hook, обнуляющий токены провайдера.
   Не проходит → остановиться и вынести на гейт (запасной вариант D3 — Easy Auth).
 - Модуль `identity` по contracts §1.1 и §4: сессии 8 ч без продления, роли и `active` из БД на каждом запросе,
   задача `roles.sync` (Graph через fake-адаптер локально), страница «нет доступа», выход, отзыв сессий администратором.
@@ -94,7 +95,8 @@
   матрица политик полностью.
 - Интеграционные: привилегии по матрице contracts §2 (включая запрет UPDATE/DELETE `audit_log` и чтение журнала
   `app_staff`); контекст `withUserContext` не протекает между транзакциями при пуле из одного соединения;
-  RLS-образец работает; тест маршрутов проходит.
+  RLS-образец работает; тест маршрутов проходит; `app_public` не читает таблицы `identity` и `audit_log`;
+  токены провайдера в `accounts` не сохраняются.
 - Сессии (contracts §4): старый cookie после отзыва → 401; сессия старше 8 ч при непрерывной активности → 401;
   снятие роли через `roles.sync` → 403 в течение одного цикла.
 - E2E: без входа — редирект на вход; Admin открывает `/admin/audit`; Advisor и Viewer получают 403 на admin-страницах;
@@ -122,7 +124,9 @@
 - `docs/ops/client-it-checklist.md` — что делает ИТ клиента: регистрация приложения, app roles, «Assignment required»,
   назначение пользователей и гостей, DNS для `crm.` и `skjema.`, права разработчика в Azure,
   запрос доступа к Norway West, проверка квоты PostgreSQL в Norway East, фактическая политика MFA для приложения,
-  ротация секрета клиента Entra (не реже раза в 24 мес.), проверка geo-backup на Burstable (D11).
+  ротация секрета клиента Entra (не реже раза в 24 мес.), проверка geo-backup на Burstable (D11), доступность
+  Container Apps, PostgreSQL Flexible Server и Key Vault в Norway West (если нет — резервный регион EU с исключением в ROPA
+  или отказ от регионального RTO).
 
 Проверки приёмки:
 

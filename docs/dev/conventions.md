@@ -80,7 +80,7 @@ packages/core/src/<модуль>/
   исключения — только список из `docs/stages/S1-contracts.md` §5, это проверяет тест маршрутов.
 - Политики — чистые функции без I/O; тесты покрывают полную матрицу «роль × действие».
 - Входные данные — Zod на границе: actions, route handlers, вебхуки, payload задач.
-- Вебхуки: проверка подписи до записи в `inbound_webhooks`; 2xx — только после записи.
+- Вебхуки: проверка подлинности (подпись или секрет плюс allowlist IP) до записи в `inbound_webhooks`; 2xx — только после записи.
 - Заголовки: CSP (staff — `frame-ancestors 'none'`, public — из `PUBLIC_FRAME_ANCESTORS`), HSTS, `nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin`, минимальная `Permissions-Policy`.
 - Файлы отдаются только через короткоживущие SAS с `Content-Disposition: attachment`.

@@ -17,55 +17,74 @@
 | `accounts` | `account` | связь с провайдером `microsoft`; токены провайдера не хранятся (scopes только `openid profile email`) |
 | `verifications` | `verification` | служебная таблица библиотеки |
 
+Уточнения: `users.email text NOT NULL` — из claim `email`, при отсутствии — `preferred_username`; уникален в пределах
+`tenant_id` (Better Auth требует e-mail; если спайк покажет, что у гостей с одноразовым кодом его нет, — стоп и гейт).
+Токены провайдера (access/refresh/id) в `accounts` не сохраняются: database hook библиотеки обнуляет их, это проверяет тест.
+Роли приложений не удаляют пользователей: только `active = false`. Ушедшие сотрудники: через срок из `retention_rules`
+`email` и `display_name` анонимизируются, строка остаётся (на неё ссылается `audit_log`).
+
 PII-реестр `identity`: `users.email`, `users.display_name`, `sessions.ip_hash`, `sessions.user_agent_hash`.
 
 ### 1.2 `audit`
 
-`audit_log`: `id uuid PK`; `occurred_at timestamptz NOT NULL`; `actor_user_id uuid NULL → users` (только сотрудники
+`audit_log`: `id uuid PK`; `occurred_at timestamptz NOT NULL`; `actor_user_id uuid NULL → users ON DELETE RESTRICT` (только сотрудники
 и гости-жюри; `NULL` = система); `action text NOT NULL` (код из перечня в коде); `target_type text NULL`;
 `target_id uuid NULL`; `correlation_id text NOT NULL`; `details jsonb NOT NULL DEFAULT '{}'` — без персональных
 данных заявителей и участников, только идентификаторы и коды.
 
 - Хранение: 24 месяца, затем удаление функцией `audit.purge_before(cutoff)` (SECURITY DEFINER, владелец `migrator`,
   EXECUTE — только `app_worker`, сама пишет запись в журнал).
-- UPDATE/DELETE запрещены всем ролям приложений; триггер запрещает их и владельцу, кроме вызова из `purge_before`.
+- UPDATE/DELETE запрещены всем ролям приложений; триггер запрещает их и владельцу. Исключение: `purge_before` выставляет
+  транзакционную настройку `set_config('audit.purge', 'on', true)`, триггер пропускает только DELETE при этой настройке.
 
 ### 1.3 `privacy` (каркас)
 
-- `retention_rules`: `id`, `category text UNIQUE` (перечень категорий — architecture §10.9), `keep_for interval NOT NULL`,
+- `retention_rules`: `id`, `category text UNIQUE` (код категории из перечня в коде модуля `privacy`; категории
+  соответствуют хранилищам architecture §10.9, например `submission.payload`, `staff.departed`), `keep_for interval NOT NULL`,
   `action text CHECK (action IN ('delete','anonymize'))`, `legal_basis text NOT NULL`, `updated_by → users`, `updated_at`.
 - `erasure_log`: `id`, `subject_type`, `subject_id uuid`, `executed_at`, `categories text[]` — только идентификаторы;
   служит для повторного применения удалений после восстановления из резервной копии.
 - Интерфейсы (TypeScript): `PiiRegistry` (модуль → таблица → колонки → действие при удалении),
   `ExportHook(subjectId) → JSON`, `EraseHook(subjectId, tx) → отчёт`. В S1 реализуются для `identity`;
-  тест полноты: каждая колонка с пометкой PII в схеме есть в реестре.
+  тест полноты: каждая колонка, помеченная в схеме Drizzle (метка через общий хелпер `pii()` из `platform`), есть
+  в реестре, и наоборот.
 
 ## 2. Роли БД и привилегии
 
 | Объект | `app_public` | `app_staff` | `app_worker` | `migrator` |
 |---|---|---|---|---|
-| `users`, `sessions`, `accounts`, `verifications` | — | SELECT/INSERT/UPDATE/DELETE | SELECT, UPDATE (`roles`, `active`, `roles_synced_at`), DELETE `sessions` | владелец |
+| `users` | — | SELECT/INSERT/UPDATE (без DELETE) | SELECT, UPDATE (`roles`, `active`, `roles_synced_at`) | владелец |
+| `sessions`, `accounts`, `verifications` | — | SELECT/INSERT/UPDATE/DELETE | SELECT, DELETE `sessions` | владелец |
 | `audit_log` | — | SELECT, INSERT | SELECT, INSERT | владелец |
 | `audit.purge_before()` | — | — | EXECUTE | владелец |
 | `retention_rules` | — | SELECT; INSERT/UPDATE (политика: только Admin) | SELECT | владелец |
 | `erasure_log` | — | SELECT | SELECT, INSERT | владелец |
+| `queue.enqueue_log` | — | — | SELECT, DELETE | владелец |
 | `queue.enqueue_public()` | EXECUTE | — | — | владелец |
 | `queue.enqueue_staff()` | — | EXECUTE | — | владелец |
 | схема `graphile_worker` | — | — | USAGE + права, нужные worker | владелец |
 
 - Объекты создаются под `SET ROLE migrator`, поэтому принадлежат групповой роли, а RLS действует для ролей приложений.
 - RLS в S1 проверяется на таблице-образце, которую создаёт интеграционный тест (не миграция).
+- S1.1 выдаёт гранты только на объекты платформы (`queue`, схема очереди); гранты таблиц `identity`, `audit`, `privacy`
+  появляются в S1.2 вместе с таблицами.
 
 ## 3. Очередь задач
 
 - Прямого доступа к `graphile_worker.add_job` у ролей `app_public` и `app_staff` нет.
-- `queue.enqueue_public(task text, payload jsonb, idempotency_key text)` — SECURITY DEFINER, владелец `migrator`,
-  `SET search_path = pg_catalog, pg_temp`; разрешённые задачи: `submission.process`, `webhook.ingest`; payload —
-  только ссылки (`{"submission_id": …}` / `{"inbound_webhook_id": …}`), проверяется наличие строки;
-  `job_key`, `run_at`, `priority`, `max_attempts` вызывающий не задаёт; повтор с тем же `idempotency_key`
-  не создаёт вторую задачу (уникальный индекс в `queue.enqueue_log`).
-- `queue.enqueue_staff(...)` — аналогично, свой белый список задач (расширяется миграциями по этапам).
-- Приёмка S1.1: из `app_public` отклоняются задачи вне списка, payload с лишними полями и попытка замены чужой задачи.
+- `queue.enqueue_public(task text, payload jsonb, idempotency_key text) → bigint` — SECURITY DEFINER, владелец `migrator`,
+  `SET search_path = pg_catalog, pg_temp`; payload — только ссылки на уже записанные строки, наличие проверяется;
+  `job_key`, `run_at`, `priority`, `max_attempts` вызывающий не задаёт.
+- Белые списки `enqueue_public` и `enqueue_staff` расширяются по этапам — задача добавляется той же миграцией, что и её
+  таблица. В S1 оба списка содержат только `platform.ping` с payload `{}`. Далее: `submission.process` вместе с
+  `submissions` (S2), `webhook.ingest` вместе с `inbound_webhooks` (S2).
+- `queue.enqueue_log`: `task text`, `idempotency_key text`, `job_id bigint`, `created_at timestamptz`,
+  `UNIQUE (task, idempotency_key)`. Повтор ключа — тихий no-op, возвращает существующий `job_id` (транзакция вызывающего
+  не прерывается). Записи старше 30 дней удаляет задача worker.
+- Каждое публичное действие (форма, отписка, подтверждение согласия, отмена брони) — строка `submissions` своего вида
+  и постановка задачи; токены в ссылках и формах — подписанные stateless-токены, а не хранимые на сервере.
+- Приёмка S1.1: из `app_public` отклоняются задача вне списка, payload с лишними полями, прямой вызов
+  `graphile_worker.add_job`; повтор ключа возвращает тот же `job_id`.
 
 ## 4. Сессии и актуальность прав
 
@@ -98,8 +117,8 @@ public → сервис капчи (проверка токена), staff/public
 
 - Azure: пароль — токен Entra, получаемый через managed identity в callback пароля драйвера; переподключение при
   истечении токена.
-- Размеры пулов: staff 5, public 3, worker 4 + 1 соединение LISTEN Graphile Worker, migrate 2 — не больше 20
-  из ~50 доступных на B1ms.
+- Размеры пулов: staff 5, public 3, worker 4 + 1 соединение LISTEN Graphile Worker, migrate 2. Максимум реплик в Bicep:
+  staff 2, public 2, worker 1 — итого не больше 33 соединений из ~50 доступных на B1ms.
 - Worker подключается напрямую, не через встроенный PgBouncer (LISTEN/NOTIFY).
 - Bootstrap в Azure: `id-migrate` назначен Entra-администратором сервера в Bicep; `job-migrate` работает внутри VNet,
   идемпотентно создаёт принципалы managed identity, выдаёт им групповые роли и запускает миграции под `SET ROLE migrator`.

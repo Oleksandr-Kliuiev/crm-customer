@@ -208,19 +208,19 @@ CSP `frame-ancestors` только для доменов Squarespace клиен�
 
 | Модуль | Отвечает за | Таблицы | Зависит от |
 |---|---|---|---|
-| `identity` | пользователи, сессии, роли, гости | `users`, `sessions` | Entra ID |
+| `identity` | пользователи, сессии, роли, гости | `users`, `sessions`, `accounts`, `verifications` | Entra ID |
 | `crm` | компании, персоны, связи, измерения (отрасль, коммуна, фаза), сегменты, дубликаты, Brreg | `organizations`, `persons`, `affiliations`, `labels`, `segments` | `brreg` |
 | `activity` | лента истории, заметки, задачи | `activities`, `notes`, `tasks` | события всех модулей |
 | `forms` | определения и версии форм, публичный рендер, приём, сопоставление с CRM | `forms`, `form_versions`, `submissions` | `crm` |
 | `events` | мероприятия, регистрации, лимиты, лист ожидания, списки, бейджи, опросы | `events`, `registrations` | `forms`, `messaging` |
 | `applications` | конкурсы, заявки, фазы (канбан), критерии, жюри, решения | `calls`, `applications`, `phase_history`, `criteria`, `review_assignments`, `reviews` | `forms`, `messaging`, `ai` |
-| `messaging` | шаблоны, отправки, трекинг, подавление; согласия читает через сервис `privacy` | `templates`, `messages`, `message_events`, `suppressions`, `outbound_operations` | `email` (Brevo) |
+| `messaging` | шаблоны, отправки, трекинг, подавление; согласия читает через сервис `privacy` | `templates`, `messages`, `message_events`, `suppressions` | `email` (Brevo) |
 | `scheduling` | типы встреч, слоты, бронирования | `booking_types`, `booking_slots`, `bookings` | `graph` |
 | `signing` | заказы на подпись, статусы, привязка подписанного PDF к компании | `signature_orders` | провайдер подписания, `platform` (файлы) |
 | `ai` | подсказки: резюме, извлечение, классификация, заметки → задачи | `ai_suggestions` | `llm` |
 | `privacy` | журнал согласий, сроки хранения, экспорт данных субъекта, анонимизация | `consents`, `retention_rules`, `erasure_log`, `privacy_requests` | хуки export/erase всех модулей |
 | `audit` | журнал безопасности | `audit_log` | — |
-| `platform` | очередь задач, файлы (Blob, карантин, SAS), входящие вебхуки, конфигурация, телеметрия, i18n | схема Graphile Worker, `documents`, `inbound_webhooks` | — |
+| `platform` | очередь задач, файлы (Blob, карантин, SAS), входящие вебхуки, внешние операции и их сверка (хуки reconcile от модулей), конфигурация, телеметрия, i18n | схема Graphile Worker, `queue.enqueue_log`, `documents`, `inbound_webhooks`, `outbound_operations` | — |
 
 Правила границ:
 
@@ -358,7 +358,7 @@ ADR D6:
 
 - **Вариант A (по умолчанию) — общая страница Microsoft Bookings** с 8 консультантами: ссылка или iframe с сайта,
   календари Outlook и ссылки Teams — штатно. `worker` раз в 5–10 мин забирает бронирования через Graph Bookings API
-  (v1.0, app-only) и создаёт/обновляет персону, бронирование и запись в ленте. Личные страницы
+  (v1.0, app-only), сопоставляет персону без перезаписи карточки (правило §9), создаёт бронирование и запись в ленте. Личные страницы
   «Bookings with me» не подходят: API для них нет.
 - **Вариант B — своё бронирование** (если Bookings не устроит по UX или логике): `worker` по free/busy консультантов (Graph `getSchedule`) и правилам
   (рабочие часы, буферы, горизонт) материализует `booking_slots`; `public` показывает слоты; запрос → `worker`
@@ -411,7 +411,8 @@ ADR D6:
 | Azure OpenAI | Модель данные не хранит; мониторинг злоупотреблений хранит промпты до 30 дней — ROPA и запрос на изменённый мониторинг |
 | Резервные копии | Истекают в окне PITR; после любого восстановления удаления из `erasure_log` применяются повторно |
 
-**Единственный путь записи в append-only таблицы** — функция `privacy.anonymize_person(id)` (SECURITY DEFINER,
+**Пути записи в append-only таблицы** — только SECURITY DEFINER функции: `audit.purge_before` (срок `audit_log`)
+и `privacy.anonymize_person(id)` (SECURITY DEFINER,
 владелец `migrator`, EXECUTE только `app_worker`): обрабатывает хранилища модулей по PII-реестру, пишет
 `erasure_log` и запись в `audit_log`. Поскольку `activities` и `audit_log` не содержат персональных данных
 заявителей, анонимизация их не переписывает.
@@ -437,7 +438,7 @@ ADR D6:
 | `email.send` | отправка/рассылка | backoff, проверка подавлений, лимиты провайдера |
 | `email.events.ingest` | вебхук Brevo (`inbound_webhooks`) | дедуп по хэшу (`message-id`, `event`, `ts_event`) |
 | `outbound.reconcile` | cron 15 мин | сверка операций `uncertain` с провайдером (§10.10) |
-| `files.scan.result` | событие Defender for Storage | перенос из `quarantine` в `files` только при «чисто» |
+| `files.scan.result` | cron 1 мин: worker читает index tag результата сканирования у объектов `quarantine` (у worker нет ingress) | перенос в `files` только при «чисто» |
 | `event.evaluation.dispatch` | `end_at` + задержка | `job_key` на мероприятие (перепланирование при изменении времени) |
 | `registration.waitlist.promote` | отмена регистрации | под блокировкой мероприятия |
 | `booking.slots.refresh` / `booking.create` | cron 5 мин / запрос | только вариант B |
@@ -445,7 +446,7 @@ ADR D6:
 | `signing.order.create` / `signing.status.poll` | действие / вебхук / cron 5 мин для незавершённых заказов | скачивание PDF, SHA-256 |
 | `brreg.sync` | cron ночью | лента обновлений Enhetsregisteret |
 | `ai.summarize`, `ai.notes_to_tasks` | событие / кнопка | лимит параллелизма, бюджет токенов |
-| `roles.sync` (опционально) | cron 15 мин | отзыв сессий при снятии роли в Entra |
+| `roles.sync` | cron 15 мин | отзыв сессий при снятии роли в Entra |
 | `retention.enforce` | cron ночью | отчёт в `audit_log` |
 
 ## 12. Безопасность и GDPR
@@ -454,7 +455,7 @@ ADR D6:
   (Azure, M365), Brevo (EU), провайдер подписания (EEA), Friendly Captcha (EU). Перечень — в ROPA и политике конфиденциальности.
 - **Шифрование:** at rest — по умолчанию в Azure; in transit — TLS 1.2+, HSTS.
 - **Приложения:** CSP (у `staff` — `frame-ancestors 'none'`), защитные заголовки, CSRF-защита server actions,
-  проверка подписей вебхуков, отсутствие PII в логах (только идентификаторы).
+  проверка подлинности вебхуков (подпись или секрет плюс allowlist IP), отсутствие PII в логах (только идентификаторы).
 - **Доступ к Azure:** RBAC по принципу минимальных прав, отдельные учётки администраторов; PIM — если есть лицензия Entra ID P2.
 - **Журнал безопасности:** входы, смена ролей, экспорты, скачивания вложений заявок, анонимизация.
 - **Загрузки:** белый список типов, лимит размера, карантин и обязательное сканирование Defender for Storage
