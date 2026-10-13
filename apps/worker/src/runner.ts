@@ -2,7 +2,7 @@ import type { Logger, WorkerConfig } from "@crm/core/platform";
 import { createPool } from "@crm/db";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Logger as GraphileLogger, run } from "graphile-worker";
-import { moduleJobs } from "./modules.ts";
+import { createPorts, moduleJobs } from "./modules.ts";
 import { buildCronItems, buildTaskList } from "./tasks.ts";
 
 const GRAPHILE_WORKER_SCHEMA = "graphile_worker";
@@ -33,6 +33,7 @@ export async function startWorker(config: WorkerConfig, logger: Logger): Promise
     { ...config.database, poolMax: concurrency + 1 },
     { applicationName: "crm-worker", logger },
   );
+  const jobs = moduleJobs(createPorts(config));
   const runner = await run({
     pgPool: pool,
     schema: GRAPHILE_WORKER_SCHEMA,
@@ -40,10 +41,10 @@ export async function startWorker(config: WorkerConfig, logger: Logger): Promise
     noHandleSignals: true,
     pollInterval: 2_000,
     // Schedules come from module job definitions; an explicit list stops Graphile from looking for a crontab file.
-    parsedCronItems: buildCronItems(moduleJobs),
+    parsedCronItems: buildCronItems(jobs),
     logger: toGraphileLogger(logger),
     // Handlers share this pool (S1-contracts §6), so their queries count towards `concurrency`.
-    taskList: buildTaskList(moduleJobs, { logger, db: drizzle({ client: pool }) }),
+    taskList: buildTaskList(jobs, { logger, db: drizzle({ client: pool }) }),
   });
   let closing: Promise<void> | undefined;
   const closePool = () => (closing ??= pool.end());

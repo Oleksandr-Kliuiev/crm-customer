@@ -65,9 +65,9 @@ jobs:
         run: docker compose down -v
 
   e2e:
-    name: E2E smoke (Playwright)
+    name: E2E (Playwright, mock Entra ID)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     needs: check
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,8 +81,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Chromium of the pinned @playwright/test version, with its system libraries.
       - run: pnpm exec playwright install --with-deps chromium
-      # Builds staff and public, then runs apps/*/e2e against their standalone servers (playwright.config.ts).
+      # Builds staff and public, then runs apps/*/e2e against their standalone servers (playwright.config.ts). Staff gets
+      # PostgreSQL 17 through Testcontainers (Docker is preinstalled) and the mock Entra ID (packages/oidc-mock): sign-in
+      # for every role, the access matrix, session revocation, the audit log and axe checks.
       - run: pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
 
   images:
     name: Docker image (${{ matrix.app }})

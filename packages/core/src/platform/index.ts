@@ -5,6 +5,9 @@ export {
   type AppEnv,
   type AppName,
   DATABASE_URL_VARIABLE,
+  ENTRA_AUTHORITY,
+  GRAPH_ADAPTERS,
+  type GraphAdapterKind,
   POOL_MAX,
 } from "./config/schema.ts";
 export {
@@ -62,3 +65,13 @@ export {
   TASK_NAME,
 } from "./jobs/define.ts";
 export { jobs as platformJobs } from "./jobs.ts";
+export {
+  type ErasureReport,
+  type EraseHook,
+  type ExportHook,
+  isPiiColumn,
+  pii,
+  type PiiErasureAction,
+  type PiiModuleRegistry,
+  type SqlExecutor,
+} from "./pii.ts";

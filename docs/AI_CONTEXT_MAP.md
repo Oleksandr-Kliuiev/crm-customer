@@ -1,7 +1,8 @@
 # AI Context Map
 
-S1.1: монорепозиторий, платформа, очередь, приложения, образы и интеграционные тесты. Карта дополняется
-по мере появления модулей (модуль → входные файлы → тесты).
+S1.1: монорепозиторий, платформа, очередь, приложения, образы и интеграционные тесты; S1.2: вход, доступ (identity),
+аудит (audit), приватность (privacy).
+Карта дополняется по мере появления модулей (модуль → входные файлы → тесты).
 
 | Задача | Читать сначала | Не загружать целиком |
 |---|---|---|
@@ -31,7 +32,7 @@ S1.1: монорепозиторий, платформа, очередь, при
 | Тема: cookie (staff) или `?theme` (public), `<html data-theme>` с сервера, переключатель | `packages/ui/src/theme/` (`preference.ts`, `store.ts`, `theme-toggle.tsx`), `packages/ui/src/layout/root-document.tsx` | — |
 | E2E (Playwright): фокус, тема и язык в браузере против standalone-серверов | `playwright.config.ts`, `tools/e2e/` (`serve.ts`, `support.ts`), `apps/<app>/e2e/` | `playwright-report/`, `test-results/` |
 | Заголовки безопасности и CSP, `/api/healthz`, `/api/readyz` | `packages/web/src/security/` (`csp.ts`, `headers.ts`, `proxy.ts`), `packages/web/src/health/handlers.ts` | — |
-| UI: токены темы, shadcn-компоненты, переключатели темы и языка, общие строки | `packages/ui/README.md`, `packages/ui/src/` (`styles/globals.css`, `components/ui/`, `theme/`, `i18n/`, `layout/app-shell.tsx`, `layout/root-document.tsx`), `packages/ui/messages/`, `components.json` (пакет и `apps/*`) | — |
+| UI: токены темы, shadcn-компоненты (`Button`, `DropdownMenu`, `Badge`, `Table`), `PageHeader`, переключатели темы и языка, общие строки | `packages/ui/README.md`, `packages/ui/src/` (`styles/globals.css`, `components/ui/`, `components/page-header/`, `theme/`, `i18n/`, `layout/app-shell.tsx`, `layout/root-document.tsx`), `packages/ui/messages/`, `components.json` (пакет и `apps/*`) | — |
 | Дизайн-система: правила UI и значения токенов | [design/design-system.md](design/design-system.md) (§5 компоненты, §9 доступность, §10 i18n, §11 темы), [design/tokens.md](design/tokens.md) | — |
 | Тест токенов (темы, `@theme`, контраст, hex; шкалы, тени, фокус — `tokens-scale.test.ts`) и lint запрещённых классов | `packages/ui/src/styles/tokens.test.ts`, `tokens-scale.test.ts` + `tokens-spec/` (`expected.ts` — таблицы из tokens.md), `packages/config/eslint/design-classes.js` | — |
 | Шрифт Inter (только staff) | `apps/staff/src/app/fonts.ts` | — |
@@ -45,6 +46,21 @@ S1.1: монорепозиторий, платформа, очередь, при
 | Локальная среда (PostgreSQL 17, Azurite, Mailpit) | `docker-compose.yml`, `.env.example` | — |
 | Бюджет контекста (≤ 700 строк), сбор тестов проектами Vitest, отсутствие циклов модулей core | `tools/context-budget.ts`, `tools/*.test.ts` | — |
 | CI | `.github/workflows/ci.yml` | — |
+| Вход и доступ (S1.2): Better Auth + Entra ID, сессии, роли, политика, `roles.sync` | `packages/core/src/identity/AGENTS.md`, `identity/index.ts`; итоги спайка — [spikes/s1.2-better-auth-entra.md](spikes/s1.2-better-auth-entra.md) | — |
+| Staff: `requireUser()`/`requireUserFor()`/`requireApiUser()`, обработчик `/api/auth/*`, страницы входа и «нет доступа» | `apps/staff/src/server/session.ts`, `server/auth.ts`, `src/app/api/auth/[...all]/route.ts`, `src/app/sign-in/`, `src/app/no-access/` | — |
+| Тест маршрутов staff (инвариант 1, бэклог 2) | `apps/staff/src/app/routes.test.ts`; анализ экспортов — `apps/staff/test/support/route-guard.ts` | — |
+| Каркас staff: боковая панель, «Meny», заглушка поиска, меню пользователя, жюри-каркас | `apps/staff/src/components/shell/` (`workspace-shell.tsx`, `nav-items.ts`, `sidebar-nav.tsx`, `user-menu.tsx`), `components/staff-shell.tsx` | — |
+| Admin: пользователи и роли, отзыв сессий, журнал аудита | `apps/staff/src/app/(staff)/admin/` (`users/page.tsx` + `_components/users-table.tsx`, `users/actions.ts`, `audit/page.tsx` + `_components/audit-results.tsx`, `audit/_components/audit-url.ts`, `oslo-day.ts`, `audit-details.ts`); данные — `packages/core/src/identity/admin.ts`, `audit/service.ts` | — |
+| Язык пользователя (`users.locale`) и возврат после входа | `apps/staff/src/i18n/locale.ts`, `src/app/actions.ts`, `src/server/return-path.ts`, `src/proxy.ts` | — |
+| E2E staff: стек (Testcontainers + mock Entra ID), вход ролями, матрица доступа, axe, фокус | `apps/staff/e2e/` (`support/serve.ts`, `support/session.ts`, `support/personas.ts`, `auth.setup.ts`, `access.spec.ts`, `admin.spec.ts`, `a11y.spec.ts`), `playwright.config.ts` | `test-results/`, `playwright-report/` |
+| Mock Entra ID (локально, интеграционные тесты, E2E) | `packages/oidc-mock/src/` (`server.ts`, `tokens.ts`, `cli.ts`); персоны dev-тенанта — `packages/integrations/graph/fixtures/dev-directory.ts` | — |
+| Graph-порт и fake-адаптер (`roles.sync`) | `packages/integrations/graph/` (`port.ts`, `fake.ts`) | — |
+| Регистрация приложения в Entra, переключение с mock | [ops/entra-app-registration.md](ops/entra-app-registration.md) | — |
+| Аудит (S1.2): `audit_log`, коды событий, запись, список для `/admin/audit`, `audit.purge_before` | `packages/core/src/audit/AGENTS.md`, `audit/index.ts`; SQL — `packages/db/migrations/0006_audit_privacy_functions.sql` | — |
+| Приватность (S1.2): `retention_rules`, `erasure_log`, PII-реестр и тест полноты, `privacy.retention`, `privacy.anonymize_user` | `packages/core/src/privacy/AGENTS.md`, `privacy/index.ts`; типы реестра и `pii()` — `platform/pii.ts`; реестр identity — `identity/pii.ts` | — |
+| RLS: образец политик, `withUserContext` без утечек при пуле из одного соединения | `packages/db/AGENTS.md` (раздел RLS), `packages/db/src/__int__/rls.test.ts` | — |
+| Интеграционные тесты аудита и приватности: гранты, неизменяемость, purge, анонимизация, экспорт; события входа; страницы и фильтры `/admin/audit` | `packages/db/src/__int__/audit-privileges.test.ts`, `apps/worker/test/int/privacy-retention.test.ts`, `apps/staff/test/int/identity-audit.test.ts`, `apps/staff/test/int/audit-list.test.ts` | — |
+| Интеграционные тесты входа, сессий, `roles.sync`; гранты identity | `apps/staff/test/int/identity-*.test.ts` (+ `support/auth-harness.ts`), `packages/db/src/__int__/identity-privileges.test.ts` | — |
 
 ## Входные файлы пакетов и приложений
 
@@ -52,6 +68,11 @@ S1.1: монорепозиторий, платформа, очередь, при
 |---|---|---|
 | `@crm/config` | `packages/config/package.json` (exports: tsconfig, eslint, vitest) | `packages/config/eslint/*.test.ts` |
 | `@crm/core/platform` | `packages/core/src/platform/index.ts` | рядом с кодом (`*.test.ts`) |
+| `@crm/core/audit` | `packages/core/src/audit/index.ts` | рядом с кодом; интеграционные — `packages/db/src/__int__/audit-privileges.test.ts`, `apps/staff/test/int/identity-audit.test.ts` |
+| `@crm/core/identity` | `packages/core/src/identity/index.ts` | рядом с кодом; интеграционные — `apps/staff/test/int/identity-*` |
+| `@crm/core/privacy` | `packages/core/src/privacy/index.ts` | рядом с кодом; интеграционные — `apps/worker/test/int/privacy-retention.test.ts` |
+| `@crm/integrations` | `packages/integrations/package.json` (exports: `graph`, `graph/dev-directory`) | `graph/*.test.ts` |
+| `@crm/oidc-mock` | `packages/oidc-mock/src/index.ts`; CLI для `pnpm dev` — `src/cli.ts` | `src/*.test.ts` |
 | `@crm/db` | `packages/db/src/index.ts`; тестовое — `src/testing/index.ts`; CLI — `src/migrate/cli.ts` | `src/**/*.test.ts`, `src/__int__/` |
 | `@crm/web` | `packages/web/package.json` (exports: `security`, `proxy`, `health`, `testing`) | `src/**/*.test.ts` |
 | `@crm/ui` | `packages/ui/package.json` (exports: `components/ui/*`, тема, локали, форматы, cookie настроек, строки, паритет каталогов, стили) | `src/**/*.test.ts` |

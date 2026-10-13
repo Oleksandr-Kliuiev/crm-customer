@@ -78,11 +78,12 @@ async function waitUntilLive(origin: string, child: ChildProcess, output: () => 
 export async function startStandaloneServer(
   appDir: string,
   env: Readonly<Record<string, string | undefined>>,
+  options: { readonly port?: number } = {},
 ): Promise<RunningNextServer> {
   const monorepoRoot = path.resolve(appDir, "../..");
   const serverJs = path.join(appDir, ".next/standalone", path.relative(monorepoRoot, appDir), "server.js");
   if (!existsSync(serverJs)) throw new Error(`standalone server not found; run buildNextApp first: ${serverJs}`);
-  const port = await freePort();
+  const port = options.port ?? (await freePort());
   const origin = `http://localhost:${String(port)}`;
   const child = spawn(process.execPath, [serverJs], {
     cwd: path.dirname(serverJs),

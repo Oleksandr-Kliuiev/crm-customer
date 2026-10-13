@@ -20,7 +20,8 @@
     "./preferences": "./src/preferences/cookies.ts",
     "./formats": "./src/i18n/formats.ts",
     "./negotiate": "./src/i18n/negotiate.ts",
-    "./catalog-parity": "./src/i18n/catalog-parity.ts"
+    "./catalog-parity": "./src/i18n/catalog-parity.ts",
+    "./page-header": "./src/components/page-header/page-header.tsx"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

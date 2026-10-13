@@ -3,6 +3,7 @@ import { INTL_LOCALES } from "@crm/ui/locales";
 import { LOCALE_COOKIE } from "@crm/ui/preferences";
 import { getRequestConfig } from "next-intl/server";
 import { cookies, headers } from "next/headers";
+import { signedInLocale } from "../server/session.ts";
 import { resolveStaffLocale } from "./locale.ts";
 
 const shared = {
@@ -14,10 +15,10 @@ const own = {
   en: () => import("../../messages/en.json"),
 };
 
-/** Staff has no locale routing: the language comes from the request (see locale.ts); `en` renders as en-GB. */
+/** Staff has no locale routing: the language comes from the user or the request (see locale.ts); `en` renders as en-GB. */
 export default getRequestConfig(async () => {
-  const [cookieStore, headerList] = await Promise.all([cookies(), headers()]);
-  const locale = resolveStaffLocale(cookieStore.get(LOCALE_COOKIE)?.value, headerList.get("accept-language"));
+  const [cookieStore, headerList, userLocale] = await Promise.all([cookies(), headers(), signedInLocale()]);
+  const locale = resolveStaffLocale(cookieStore.get(LOCALE_COOKIE)?.value, headerList.get("accept-language"), userLocale);
   const [common, app] = await Promise.all([shared[locale](), own[locale]()]);
   return {
     locale: INTL_LOCALES[locale],

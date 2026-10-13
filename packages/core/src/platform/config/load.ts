@@ -8,10 +8,14 @@ import {
   baseEnvSchema,
   blobEnvSchema,
   DATABASE_URL_VARIABLE,
+  ENTRA_AUTHORITY,
+  EXAMPLE_AUTH_SECRET,
+  type GraphAdapterKind,
   POOL_MAX,
   postgresUrl,
   publicEnvSchema,
   staffAuthEnvSchema,
+  workerEnvSchema,
 } from "./schema.ts";
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -48,6 +52,8 @@ export interface StaffAuthConfig {
   readonly tenantId: string;
   readonly clientId: string;
   readonly clientSecret: string;
+  /** Without the tenant segment: Entra ID, or the local mock OIDC provider (APP_ENV=local only). */
+  readonly authority: string;
 }
 
 export interface StaffConfig extends BaseConfig {
@@ -66,6 +72,8 @@ export interface PublicConfig extends BaseConfig {
 export interface WorkerConfig extends BaseConfig {
   readonly app: "worker";
   readonly blobAccountUrl: string;
+  /** Graph adapter for `roles.sync`: the real one (S1.3) or the fixture directory (local only). */
+  readonly graphAdapter: GraphAdapterKind;
 }
 
 export interface MigrateConfig extends BaseConfig {
@@ -146,7 +154,18 @@ function resolveStaffAuth(appEnv: AppEnv, env: Env, issues: ConfigIssue[]): Staf
     issues.push({ variable: "BETTER_AUTH_URL", message: "must use https in prod" });
     return undefined;
   }
+  const authority = parsed.ENTRA_AUTHORITY ?? ENTRA_AUTHORITY;
+  // Invariant 8: a test sign-in provider exists only locally; test and prod always sign in through Entra ID.
+  if (appEnv !== "local" && authority !== ENTRA_AUTHORITY) {
+    issues.push({ variable: "ENTRA_AUTHORITY", message: `must be unset or ${ENTRA_AUTHORITY} outside APP_ENV=local` });
+    return undefined;
+  }
+  if (appEnv !== "local" && values.BETTER_AUTH_SECRET === EXAMPLE_AUTH_SECRET) {
+    issues.push({ variable: "BETTER_AUTH_SECRET", message: "must not be the .env.example placeholder" });
+    return undefined;
+  }
   return {
+    authority,
     secret: values.BETTER_AUTH_SECRET ?? "",
     url: values.BETTER_AUTH_URL ?? "",
     tenantId: values.ENTRA_TENANT_ID ?? "",
@@ -166,6 +185,13 @@ export function loadConfig<A extends AppName>(app: A, env: Env = process.env): C
   const database = resolveDatabase(app, appEnv, env, issues);
   const blob = app === "migrate" ? undefined : parseInto(blobEnvSchema, env, issues);
   const auth = app === "staff" ? resolveStaffAuth(appEnv, env, issues) : null;
+  let graphAdapter: GraphAdapterKind = "entra";
+  if (app === "worker") {
+    const parsed = parseInto(workerEnvSchema, env, issues);
+    if (parsed?.GRAPH_ADAPTER === "fake" && appEnv !== "local") {
+      issues.push({ variable: "GRAPH_ADAPTER", message: "fake is only allowed with APP_ENV=local" });
+    } else if (parsed !== undefined) graphAdapter = parsed.GRAPH_ADAPTER;
+  }
 
   let frameAncestors: readonly string[] = [];
   if (app === "public") {
@@ -189,7 +215,7 @@ export function loadConfig<A extends AppName>(app: A, env: Env = process.env): C
   const byApp: { [K in AppName]: () => ConfigByApp[K] } = {
     staff: () => ({ ...common, app: "staff", blobAccountUrl, auth: auth ?? null }),
     public: () => ({ ...common, app: "public", blobAccountUrl, frameAncestors }),
-    worker: () => ({ ...common, app: "worker", blobAccountUrl }),
+    worker: () => ({ ...common, app: "worker", blobAccountUrl, graphAdapter }),
     migrate: () => ({ ...common, app: "migrate" }),
   };
   // TypeScript cannot narrow a mapped lookup by a generic key; the map above is exhaustive per app.

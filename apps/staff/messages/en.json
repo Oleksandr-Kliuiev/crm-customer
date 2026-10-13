@@ -4,13 +4,200 @@
     "description": "Workspace for case officers"
   },
   "home": {
-    "title": "Welcome",
-    "lead": "The workspace is being built. Sign-in with your Microsoft account is coming soon.",
-    "status": "Platform is running"
+    "title": "Today",
+    "lead": "Your work queue will appear here: tasks, meetings and submissions. It arrives in the next step."
   },
   "notFound": {
     "title": "Page not found",
     "lead": "The page does not exist or has been moved.",
     "back": "Go to the home page"
+  },
+  "signIn": {
+    "title": "Sign in",
+    "lead": "Use the Microsoft account your organisation gave you.",
+    "microsoft": "Sign in with Microsoft",
+    "pending": "Taking you to Microsoft …",
+    "failed": "We couldn't sign you in. Try again. If it keeps happening, contact IT and give them the error code.",
+    "errorCode": "Error code: {code}"
+  },
+  "signOut": {
+    "label": "Sign out",
+    "failed": "We couldn't sign you out. Try again.",
+    "retry": "Try again",
+    "dismiss": "Close"
+  },
+  "noAccess": {
+    "title": "No access",
+    "page": "You don't have access to this page.",
+    "noRoles": "You don't have a role in the CRM yet. Ask an administrator to give you access in Entra ID.",
+    "inactive": "Your account is deactivated in the CRM. Contact an administrator.",
+    "rolesStale": "We couldn't confirm your roles. Sign in again.",
+    "home": "Go to Today",
+    "jury": "Go to My reviews",
+    "signInAgain": "Sign in again",
+    "pageRequires": "You don't have access to this page. {count, plural, one {Requires the {roles} role.} other {Requires one of the roles {roles}.}}"
+  },
+  "roles": {
+    "Admin": "Administrator",
+    "Advisor": "Advisor",
+    "Viewer": "Viewer",
+    "Jury": "Jury member"
+  },
+  "jury": {
+    "title": "My reviews",
+    "lead": "Here you will see the calls you review, with deadline and progress. Reviews arrive in a later step.",
+    "empty": "You have no reviews yet",
+    "emptyLead": "When an advisor gives you applications to review, you see them here with the deadline and progress."
+  },
+  "shell": {
+    "nav": {
+      "label": "Main menu",
+      "today": "Today",
+      "notifications": "Notifications",
+      "tasks": "Tasks",
+      "crm": "CRM",
+      "organizations": "Organisations",
+      "people": "People",
+      "work": "Work",
+      "applications": "Applications",
+      "events": "Events",
+      "meetings": "Meetings",
+      "tools": "Tools",
+      "forms": "Forms",
+      "email": "Email",
+      "settings": "Settings",
+      "admin": "Admin",
+      "myReviews": "My reviews",
+      "comingSoon": "Coming"
+    },
+    "search": {
+      "label": "Search …",
+      "comingSoon": "Search and the command palette arrive in the next step."
+    },
+    "menu": {
+      "open": "Menu"
+    },
+    "user": {
+      "label": "User menu for {name}",
+      "guest": "Guest",
+      "toCrm": "To the CRM"
+    },
+    "loading": "Loading …"
+  },
+  "errors": {
+    "title": "We couldn't load the page",
+    "lead": "Try again in a moment. If it keeps happening, contact IT and give them the error code.",
+    "retry": "Try again",
+    "code": "Error code: {code}"
+  },
+  "admin": {
+    "title": "Admin",
+    "sections": "Admin sections",
+    "users": {
+      "title": "Users and roles",
+      "lead": "Roles are managed in Entra ID (Enterprise applications → CRM → Users and groups). Here you see who has access, and you can end a user's sessions.",
+      "caption": "Users of the CRM",
+      "count": "{count, plural, one {# user} other {# users}}",
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "roles": "Roles",
+        "guest": "Guest",
+        "lastLogin": "Last sign-in",
+        "active": "Active",
+        "sessions": "Active sessions",
+        "actions": "Actions"
+      },
+      "yes": "Yes",
+      "no": "No",
+      "never": "Never",
+      "noRoles": "No role",
+      "active": "Active",
+      "inactive": "Deactivated",
+      "empty": "No users yet",
+      "emptyLead": "Users appear here after their first sign-in.",
+      "revoke": {
+        "button": "End sessions",
+        "buttonLabel": "End sessions for {name}",
+        "title": "End all sessions for {name}?",
+        "body": "{name} is signed out on every device at once ({count, plural, =0 {no active sessions now} one {# active session} other {# active sessions}}). This can't be undone, but the user can sign in again if the role still exists in Entra ID.",
+        "confirm": "{count, plural, =0 {End sessions} one {End # session} other {End # sessions}}",
+        "cancel": "Cancel",
+        "pending": "Ending …",
+        "done": "Sessions of {name} ended: {count, plural, =0 {no active sessions} one {# session} other {# sessions}}.",
+        "failed": "We couldn't end the sessions. Try again.",
+        "bodySelf": "You will be signed out on every device, including this one ({count, plural, =0 {no active sessions} one {# active session} other {# active sessions}}). This can't be undone, but you can sign in again with Microsoft.",
+        "confirmSelf": "Sign me out everywhere"
+      }
+    },
+    "audit": {
+      "title": "Audit log",
+      "lead": "Who did what and when. The log can't be changed, and it is deleted after the retention period.",
+      "caption": "Audit log events, newest first",
+      "filters": {
+        "label": "Filters",
+        "action": "Event",
+        "allActions": "All events",
+        "from": "From date",
+        "to": "To date",
+        "pageSize": "Rows per page",
+        "apply": "Apply filters",
+        "clear": "Clear filters"
+      },
+      "columns": {
+        "time": "Time",
+        "actor": "Done by",
+        "action": "Event",
+        "target": "Concerns",
+        "details": "Details"
+      },
+      "system": "System",
+      "unknownUser": "Unknown user ({id})",
+      "results": "{count, plural, =0 {No results} one {# result} other {# results}}",
+      "range": "{from, number}–{to, number} of {total, number}",
+      "empty": "No events yet",
+      "emptyFiltered": "No results for these filters",
+      "pagination": {
+        "label": "Pages",
+        "previous": "Previous",
+        "next": "Next",
+        "page": "Page {page}"
+      },
+      "actions": {
+        "identity_sign_in": "Sign-in",
+        "identity_sign_out": "Sign-out",
+        "identity_access_denied": "Access denied",
+        "identity_roles_changed": "Roles changed",
+        "identity_user_deactivated": "User deactivated",
+        "identity_user_reactivated": "User reactivated",
+        "identity_sessions_revoked": "Sessions ended",
+        "audit_purged": "Old events deleted",
+        "privacy_user_anonymized": "User anonymised"
+      },
+      "details": {
+        "roles": "Roles: {before} → {after}",
+        "none": "none",
+        "sourceSignIn": "at sign-in",
+        "sourceRolesSync": "from Entra ID (sync)",
+        "guest": "Guest",
+        "sessions": "{count, plural, =0 {no sessions ended} one {# session ended} other {# sessions ended}}",
+        "deleted": "{count, plural, =0 {no events deleted} one {# event deleted} other {# events deleted}}",
+        "cutoff": "older than {date}",
+        "action": "Concerned: {name}",
+        "restrictionInactive": "account deactivated",
+        "restrictionNoRoles": "no role",
+        "restrictionRolesStale": "roles could not be confirmed",
+        "departedStaff": "departed staff member"
+      },
+      "policyActions": {
+        "staff_enter": "CRM",
+        "workspace_enter": "the workspace",
+        "dashboard_view": "Today",
+        "admin_users_view": "Users and roles",
+        "admin_sessions_revoke": "ending sessions",
+        "admin_audit_view": "Audit log",
+        "jury_assignments_view": "My reviews"
+      }
+    }
   }
 }

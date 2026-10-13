@@ -14,6 +14,12 @@ describe("resolveStaffLocale", () => {
     expect(resolveStaffLocale(undefined, "sv-SE")).toBe("nb");
   });
 
+  it("puts the signed-in user's stored language first", () => {
+    expect(resolveStaffLocale("nb", "nb-NO", "en")).toBe("en");
+    expect(resolveStaffLocale("en", "en-GB", "nb")).toBe("nb");
+    expect(resolveStaffLocale("en", null, null)).toBe("en");
+  });
+
   it("renders English as en-GB", () => {
     expect(INTL_LOCALES[resolveStaffLocale("en", null)]).toBe("en-GB");
   });

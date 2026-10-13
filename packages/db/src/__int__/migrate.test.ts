@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
 import { startTestDatabase, type TestDatabase, withClient } from "../testing/index.ts";
 
-// `pnpm db:migrate` must be idempotent, and S1.1 grants app roles rights on platform objects only (contracts §2).
+// `pnpm db:migrate` must be idempotent; app roles hold exactly the table and function grants of contracts §2.
 
 let db: TestDatabase;
 
@@ -76,6 +76,18 @@ async function grantsOf(admin: pg.Client, role: string): Promise<string[]> {
   return result.rows.map((row) => row.grant);
 }
 
+/** Columns of `table` on which `role` holds `privilege` (column-level and table-level grants alike). */
+function columnGrants(role: string, table: string, privilege: string): Promise<string[]> {
+  return withClient(db.urls.admin, async (admin) => {
+    const result = await admin.query<{ column: string }>(
+      `select column_name as column from information_schema.column_privileges
+       where grantee = $1 and table_name = $2 and privilege_type = $3 order by 1`,
+      [role, table, privilege],
+    );
+    return result.rows.map((row) => row.column);
+  });
+}
+
 describe("pnpm db:migrate", () => {
   it("changes nothing when run again", async () => {
     const before = await snapshot();
@@ -89,10 +101,12 @@ describe("pnpm db:migrate", () => {
     const owners = await withClient(db.urls.admin, async (admin) => {
       const result = await admin.query<{ owner: string }>(
         `select distinct pg_get_userbyid(c.relowner) as owner from pg_class c join pg_namespace n on n.oid = c.relnamespace
-         where n.nspname in ('queue', 'graphile_worker', 'drizzle')
+         where n.nspname in ('queue', 'graphile_worker', 'drizzle', 'public')
          union
          select distinct pg_get_userbyid(p.proowner) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-         where n.nspname in ('queue', 'graphile_worker')`,
+         where n.nspname in ('queue', 'graphile_worker', 'audit', 'privacy')
+         union
+         select distinct pg_get_userbyid(n.nspowner) from pg_namespace n where n.nspname in ('audit', 'privacy')`,
       );
       return result.rows.map((row) => row.owner);
     });
@@ -100,21 +114,34 @@ describe("pnpm db:migrate", () => {
   });
 });
 
-describe("S1.1 grants (contracts §2)", () => {
-  it("give app_public and app_staff only their enqueue function", async () => {
+describe("grants (contracts §2)", () => {
+  it("give app_public only its enqueue function and nothing of identity", async () => {
     await withClient(db.urls.admin, async (admin) => {
       expect(await grantsOf(admin, "app_public")).toEqual([
         "function queue.enqueue_public(text,jsonb,text): EXECUTE",
         "schema queue: USAGE",
       ]);
+    });
+  });
+
+  it("give app_staff its enqueue function, the identity tables (no DELETE on users), audit and privacy", async () => {
+    await withClient(db.urls.admin, async (admin) => {
       expect(await grantsOf(admin, "app_staff")).toEqual([
         "function queue.enqueue_staff(text,jsonb,text): EXECUTE",
+        "relation public.accounts: DELETE,INSERT,SELECT,UPDATE",
+        "relation public.audit_log: SELECT",
+        "relation public.erasure_log: SELECT",
+        "relation public.retention_rules: INSERT,SELECT,UPDATE",
+        "relation public.sessions: DELETE,INSERT,SELECT,UPDATE",
+        "relation public.users: INSERT,SELECT",
+        "relation public.verifications: DELETE,INSERT,SELECT,UPDATE",
+        "schema public: USAGE",
         "schema queue: USAGE",
       ]);
     });
   });
 
-  it("give app_worker only the queue log and Graphile Worker's schema", async () => {
+  it("give app_worker the queue log, Graphile Worker's schema, what roles.sync and privacy.retention need", async () => {
     const grants = await withClient(db.urls.admin, (admin) => grantsOf(admin, "app_worker"));
     const inQueue = grants.filter((grant) => / queue[.:]/.test(grant));
     expect(inQueue).toEqual(["relation queue.enqueue_log: DELETE,SELECT", "schema queue: USAGE"]);
@@ -122,7 +149,42 @@ describe("S1.1 grants (contracts §2)", () => {
     const outside = grants.filter(
       (grant) => !inQueue.includes(grant) && !/^(schema|relation|function) graphile_worker\b/.test(grant),
     );
-    expect(outside).toEqual([]);
+    expect(outside).toEqual([
+      "function audit.purge_before(timestamp with time zone,text): EXECUTE",
+      "function privacy.anonymize_user(uuid,text): EXECUTE",
+      "relation public.audit_log: SELECT",
+      "relation public.erasure_log: INSERT,SELECT",
+      "relation public.retention_rules: SELECT",
+      "relation public.sessions: DELETE,SELECT",
+      "relation public.users: SELECT",
+      "schema audit: USAGE",
+      "schema privacy: USAGE",
+      "schema public: USAGE",
+    ]);
+    expect(await columnGrants("app_worker", "users", "UPDATE")).toEqual([
+      "active",
+      "deactivated_at",
+      "roles",
+      "roles_synced_at",
+    ]);
+  });
+
+  it("limit column-level writes: app_staff never sets active or Entra keys, nobody chooses audit_log.occurred_at", async () => {
+    expect(await columnGrants("app_staff", "users", "UPDATE")).toEqual([
+      "display_name",
+      "email",
+      "email_verified",
+      "image",
+      "is_guest",
+      "last_login_at",
+      "locale",
+      "roles",
+      "roles_synced_at",
+      "updated_at",
+    ]);
+    const auditInsert = ["action", "actor_user_id", "correlation_id", "details", "id", "target_id", "target_type"];
+    expect(await columnGrants("app_staff", "audit_log", "INSERT")).toEqual(auditInsert);
+    expect(await columnGrants("app_worker", "audit_log", "INSERT")).toEqual(auditInsert);
   });
 
   it("keep the enqueue entry points SECURITY DEFINER with a pinned search_path (contracts §3)", async () => {
@@ -143,15 +205,34 @@ describe("S1.1 grants (contracts §2)", () => {
     ]);
   });
 
+  it("keep audit.purge_before and privacy.anonymize_user SECURITY DEFINER with a pinned search_path", async () => {
+    const functions = await withClient(db.urls.admin, async (admin) => {
+      const result = await admin.query<{ signature: string; definer: boolean; owner: string; config: string | null }>(
+        `select p.oid::regprocedure::text as signature, p.prosecdef as definer,
+                pg_get_userbyid(p.proowner) as owner, p.proconfig::text as config
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname in ('audit', 'privacy') order by 1`,
+      );
+      return result.rows;
+    });
+    const config = '{"search_path=pg_catalog, pg_temp"}';
+    expect(functions).toEqual([
+      { signature: "audit.guard_append_only()", definer: false, owner: "migrator", config },
+      { signature: "audit.purge_before(timestamp with time zone,text)", definer: true, owner: "migrator", config },
+      { signature: "privacy.anonymize_user(uuid,text)", definer: true, owner: "migrator", config },
+    ]);
+  });
+
   it("leave PUBLIC without access to platform schemas and functions", async () => {
     const toPublic = await withClient(db.urls.admin, async (admin) => {
       const result = await admin.query<{ grant: string }>(
         `select 'schema ' || n.nspname || ': ' || a.privilege_type as grant
          from pg_namespace n, aclexplode(n.nspacl) a
-         where n.nspname in ('public', 'queue', 'graphile_worker', 'drizzle') and a.grantee = 0
+         where n.nspname in ('public', 'queue', 'graphile_worker', 'drizzle', 'audit', 'privacy') and a.grantee = 0
          union all
          select 'function ' || p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-         where n.nspname in ('queue', 'graphile_worker') and has_function_privilege('public', p.oid, 'EXECUTE')`,
+         where n.nspname in ('queue', 'graphile_worker', 'audit', 'privacy')
+           and has_function_privilege('public', p.oid, 'EXECUTE')`,
       );
       return result.rows.map((row) => row.grant);
     });

@@ -7,12 +7,13 @@ import { parseEnv } from "node:util";
  * Starts the built standalone server of apps/<app> for Playwright (`playwright.config.ts` → webServer), the way the
  * Docker image runs it: `.next/static` copied next to `server.js`, configuration only from the environment.
  * The committed `.env.example` supplies a complete local configuration (placeholders, no secrets); pages do not
- * touch the database, so none needs to run. Usage: `node tools/e2e/serve.ts <staff|public> <port>`.
+ * touch the database, so none needs to run. Usage: `node tools/e2e/serve.ts public <port>`. Staff needs a database
+ * and the mock Entra ID and has its own starter: apps/staff/e2e/support/serve.ts.
  */
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const [app = "", port = ""] = process.argv.slice(2);
-if (!["staff", "public"].includes(app) || !/^\d+$/.test(port)) {
-  console.error("usage: node tools/e2e/serve.ts <staff|public> <port>");
+if (app !== "public" || !/^\d+$/.test(port)) {
+  console.error("usage: node tools/e2e/serve.ts public <port>");
   process.exit(2);
 }
 

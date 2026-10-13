@@ -1,8 +1,11 @@
 import path from "node:path";
 import { startTestDatabase, type TestDatabase, withClient } from "@crm/db/testing";
+import { DEV_CLIENT_ID, DEV_TENANT_ID, devPersona } from "@crm/integrations/graph/dev-directory";
+import { callbackUrl, type MockOidc, startMockOidc } from "@crm/oidc-mock";
 import {
   buildNextApp,
   cspNonce,
+  freePort,
   htmlAttributes,
   inlineHeadScripts,
   type RunningNextServer,
@@ -12,6 +15,8 @@ import {
 } from "@crm/web/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import en from "../../messages/en.json" with { type: "json" };
+import nb from "../../messages/nb.json" with { type: "json" };
+import { CookieJar } from "./support/auth-harness.ts";
 
 // The production standalone server of apps/staff: security headers (conventions §5) and probes (contracts §5).
 
@@ -39,8 +44,8 @@ async function attributes(pathname: string, headers: Record<string, string> = {}
 
 describe("staff pages", () => {
   it("can never be framed and get a fresh CSP nonce per request", async () => {
-    const first = await get("/");
-    const second = await get("/");
+    const first = await get("/sign-in");
+    const second = await get("/sign-in");
     expect(first.status, server.output()).toBe(200);
     const csp = first.headers.get("content-security-policy") ?? "";
     expect(csp).toContain("frame-ancestors 'none'");
@@ -54,17 +59,17 @@ describe("staff pages", () => {
   });
 
   it("render nb, the system theme and comfortable density by default", async () => {
-    expect(await attributes("/")).toMatchObject({ lang: "nb", "data-theme": "system", "data-density": "comfortable" });
+    expect(await attributes("/sign-in")).toMatchObject({ lang: "nb", "data-theme": "system", "data-density": "comfortable" });
   });
 
   it("render lang, data-theme and data-density from the preference cookies on the server", async () => {
     const cookie = "crm_locale=en; crm_theme=dark; crm_density=compact";
-    expect(await attributes("/", { cookie })).toMatchObject({
+    expect(await attributes("/sign-in", { cookie })).toMatchObject({
       lang: "en-GB",
       "data-theme": "dark",
       "data-density": "compact",
     });
-    expect(await attributes("/", { cookie: "crm_locale=nb; crm_theme=light" })).toMatchObject({
+    expect(await attributes("/sign-in", { cookie: "crm_locale=nb; crm_theme=light" })).toMatchObject({
       lang: "nb",
       "data-theme": "light",
     });
@@ -72,16 +77,16 @@ describe("staff pages", () => {
 
   it("whitelist cookie values and fall back to Accept-Language, then nb", async () => {
     const invalid = { cookie: "crm_locale=de; crm_theme=purple; crm_density=huge" };
-    expect(await attributes("/", invalid)).toMatchObject({
+    expect(await attributes("/sign-in", invalid)).toMatchObject({
       lang: "nb",
       "data-theme": "system",
       "data-density": "comfortable",
     });
-    expect(await attributes("/", { "accept-language": "en-US,en;q=0.9" })).toMatchObject({ lang: "en-GB" });
-    expect(await attributes("/", { "accept-language": "en-US", cookie: "crm_locale=nb" })).toMatchObject({ lang: "nb" });
+    expect(await attributes("/sign-in", { "accept-language": "en-US,en;q=0.9" })).toMatchObject({ lang: "en-GB" });
+    expect(await attributes("/sign-in", { "accept-language": "en-US", cookie: "crm_locale=nb" })).toMatchObject({ lang: "nb" });
   });
 
-  it.each(["/", "/unknown"])("%s: every script carries the header nonce; no theme script or storage", async (url) => {
+  it.each(["/sign-in", "/unknown"])("%s: every script carries the header nonce; no theme script or storage", async (url) => {
     const response = await get(url, { cookie: "crm_theme=dark" });
     const nonce = cspNonce(response) ?? "";
     const html = await response.text();
@@ -106,6 +111,161 @@ describe("staff pages", () => {
     expect(htmlAttributes(html)).toMatchObject({ lang: "en-GB", "data-theme": "dark" });
     expect(html).toContain(en.notFound.title);
     expect(await attributes("/unknown")).toMatchObject({ lang: "nb" });
+  });
+});
+
+describe("staff sign-in guard", () => {
+  it.each([
+    ["/", "/sign-in"],
+    ["/jury", "/sign-in?next=%2Fjury"],
+    ["/admin/audit?action=identity.sign_in", "/sign-in?next=%2Fadmin%2Faudit%3Faction%3Didentity.sign_in"],
+    ["/no-access", "/sign-in?next=%2Fno-access"],
+  ])("%s redirects to the sign-in page without a session, keeping the return path", async (url, location) => {
+    const response = await get(url, { "x-crm-return-path": "//evil.test/" });
+    expect(response.status, server.output()).toBe(307);
+    expect(new URL(response.headers.get("location") ?? "", server.origin).pathname).toBe("/sign-in");
+    const target = response.headers.get("location") ?? "";
+    expect(target.endsWith(location), target).toBe(true);
+  });
+
+  it("serves only the sign-in, callback and sign-out endpoints of Better Auth", async () => {
+    const blocked = await fetch(`${server.origin}/api/auth/update-user`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: server.origin },
+      body: JSON.stringify({ roles: ["Admin"] }),
+    });
+    expect(blocked.status).toBe(404);
+    const start = await fetch(`${server.origin}/api/auth/sign-in/social`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+      body: JSON.stringify({ provider: "microsoft", callbackURL: "/" }),
+    });
+    expect(start.status, server.output()).toBe(200);
+    const { url } = (await start.json()) as { url: string };
+    const authorize = new URL(url);
+    expect(authorize.pathname).toMatch(/\/oauth2\/v2\.0\/authorize$/);
+    expect(authorize.searchParams.get("scope")).toBe("openid profile email");
+    expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
+  });
+});
+
+describe("sign-in through the mock Entra ID on the standalone server", () => {
+  let mock: MockOidc;
+  let app: RunningNextServer;
+
+  beforeAll(async () => {
+    const port = await freePort();
+    const origin = `http://localhost:${String(port)}`;
+    mock = await startMockOidc({
+      clientSecret: "flow-client-secret",
+      redirectUris: [callbackUrl(origin)],
+      tenantId: DEV_TENANT_ID,
+      clientId: DEV_CLIENT_ID,
+    });
+    const env = { ...db.env, BETTER_AUTH_URL: origin, ENTRA_AUTHORITY: mock.authority, ENTRA_CLIENT_SECRET: "flow-client-secret" };
+    app = await startStandaloneServer(appDir, env, { port });
+  });
+
+  afterAll(async () => {
+    await app.stop();
+    await mock.stop();
+  });
+
+  async function signInAs(persona: string): Promise<CookieJar> {
+    const jar = new CookieJar();
+    const start = await fetch(`${app.origin}/api/auth/sign-in/social`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: app.origin },
+      body: JSON.stringify({ provider: "microsoft", callbackURL: "/" }),
+    });
+    expect(start.status, app.output()).toBe(200);
+    jar.store(start);
+    const authorize = new URL(((await start.json()) as { url: string }).url);
+    authorize.searchParams.set("mock_persona", persona);
+    const provider = await fetch(authorize, { redirect: "manual" });
+    const callback = await fetch(provider.headers.get("location") ?? "", {
+      redirect: "manual",
+      headers: { cookie: jar.header() },
+    });
+    expect(callback.status, app.output()).toBe(302);
+    expect(callback.headers.get("location")).toBe("/");
+    jar.store(callback);
+    return jar;
+  }
+
+  function page(pathname: string, jar: CookieJar): Promise<Response> {
+    return fetch(`${app.origin}${pathname}`, { redirect: "manual", headers: { cookie: jar.header() } });
+  }
+
+  it("lets an Advisor into I dag but not into the jury area", async () => {
+    const jar = await signInAs("advisor");
+    const today = await page("/", jar);
+    expect(today.status, app.output()).toBe(200);
+    const html = await today.text();
+    expect(html).toContain(nb.home.title);
+    expect(html).toContain(devPersona("advisor").name);
+    expect(html).toContain(`aria-label="${nb.shell.nav.label}"`);
+    const jury = await page("/jury", jar);
+    expect(jury.status).toBe(307);
+    expect(jury.headers.get("location")).toBe("/no-access?action=jury.assignments.view");
+    expect((await page("/no-access?action=jury.assignments.view", jar)).status).toBe(200);
+  });
+
+  it("serves the admin pages to an Admin and sends an Advisor to the no-access page", async () => {
+    const admin = await signInAs("admin");
+    const users = await page("/admin/users", admin);
+    expect(users.status, app.output()).toBe(200);
+    expect(await users.text()).toContain(devPersona("admin").name);
+    const audit = await page("/admin/audit?action=identity.sign_in&pageSize=25", admin);
+    expect(audit.status, app.output()).toBe(200);
+    expect(await audit.text()).toContain(nb.admin.audit.actions.identity_sign_in);
+    const advisor = await signInAs("advisor");
+    for (const [url, action] of [
+      ["/admin/users", "admin.users.view"],
+      ["/admin/audit", "admin.audit.view"],
+    ] as const) {
+      const denied = await page(url, advisor);
+      expect(denied.status).toBe(307);
+      expect(denied.headers.get("location")).toBe(`/no-access?action=${action}`);
+    }
+  });
+
+  it("starts a jury-only guest on Mine vurderinger", async () => {
+    const jar = await signInAs("jury");
+    const today = await page("/", jar);
+    expect(today.status).toBe(307);
+    expect(today.headers.get("location")).toBe("/jury");
+    const jury = await page("/jury", jar);
+    expect(jury.status).toBe(200);
+    expect(await jury.text()).toContain(nb.jury.title);
+    // The workspace layout itself refuses jury guests, whatever page below it is requested.
+    for (const url of ["/admin", "/admin/users", "/admin/audit", "/does-not-exist-yet"]) {
+      const response = await page(url, jar);
+      expect([307, 404], url).toContain(response.status);
+      // The rendered workspace sidebar, not the message catalogue that every page carries.
+      expect(await response.text(), url).not.toContain(`aria-label="${nb.shell.nav.label}"`);
+    }
+  });
+
+  it("sends a user without roles to the no-access page", async () => {
+    const jar = await signInAs("no-role");
+    const today = await page("/", jar);
+    expect(today.headers.get("location")).toBe("/no-access?action=workspace.enter");
+    expect(await (await page("/no-access", jar)).text()).toContain(nb.noAccess.noRoles);
+  });
+
+  it("ends the session on sign-out", async () => {
+    const jar = await signInAs("viewer");
+    const signOut = await fetch(`${app.origin}/api/auth/sign-out`, {
+      method: "POST",
+      // Same request as the sign-out button.
+      headers: { cookie: jar.header(), origin: app.origin, "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(signOut.status).toBe(200);
+    const after = await page("/", jar);
+    expect(after.status).toBe(307);
+    expect(after.headers.get("location")).toMatch(/\/sign-in$/);
   });
 });
 

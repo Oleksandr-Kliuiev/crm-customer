@@ -107,6 +107,32 @@ describe("loadConfig", () => {
     expect(issuesOf(() => loadConfig("staff", httpAuth))).toEqual(["BETTER_AUTH_URL"]);
   });
 
+  it("signs in through Entra ID unless a local mock authority is configured", () => {
+    expect(loadConfig("staff", { ...azureBase, ...staffAuth }).auth?.authority).toBe(
+      "https://login.microsoftonline.com",
+    );
+    const local = { ...localBase, DATABASE_URL_STAFF: "postgres://u:p@localhost/crm", ...staffAuth };
+    const mock = { ...local, ENTRA_AUTHORITY: "http://localhost:3900/" };
+    expect(loadConfig("staff", mock).auth?.authority).toBe("http://localhost:3900");
+  });
+
+  // Invariant 8: the test sign-in provider is off in prod (and in the Azure test environment).
+  it.each(["test", "prod"])("rejects the mock sign-in provider and the example secret with APP_ENV=%s", (appEnv) => {
+    const env = { ...azureBase, ...staffAuth, APP_ENV: appEnv };
+    expect(issuesOf(() => loadConfig("staff", { ...env, ENTRA_AUTHORITY: "http://localhost:3900" }))).toEqual([
+      "ENTRA_AUTHORITY",
+    ]);
+    const exampleSecret = { ...env, BETTER_AUTH_SECRET: "local-only-better-auth-secret-not-for-azure-0000" };
+    expect(issuesOf(() => loadConfig("staff", exampleSecret))).toEqual(["BETTER_AUTH_SECRET"]);
+  });
+
+  it("uses the fake Graph adapter only locally", () => {
+    const local = { ...localBase, DATABASE_URL_WORKER: "postgres://w:pw@localhost/crm" };
+    expect(loadConfig("worker", local).graphAdapter).toBe("entra");
+    expect(loadConfig("worker", { ...local, GRAPH_ADAPTER: "fake" }).graphAdapter).toBe("fake");
+    expect(issuesOf(() => loadConfig("worker", { ...azureBase, GRAPH_ADAPTER: "fake" }))).toEqual(["GRAPH_ADAPTER"]);
+  });
+
   it("rejects a short auth secret", () => {
     const env = { ...azureBase, ...staffAuth, BETTER_AUTH_SECRET: "short" };
     expect(issuesOf(() => loadConfig("staff", env))).toEqual(["BETTER_AUTH_SECRET"]);

@@ -53,6 +53,31 @@ export const staffAuthEnvSchema = z.object({
   ENTRA_TENANT_ID: optionalText.pipe(z.guid("must be a GUID").optional()),
   ENTRA_CLIENT_ID: optionalText.pipe(z.guid("must be a GUID").optional()),
   ENTRA_CLIENT_SECRET: optionalText,
+  /**
+   * Sign-in authority without the tenant segment. Unset means Microsoft Entra ID. Any other value (the local mock
+   * OIDC provider, packages/oidc-mock) is accepted only with APP_ENV=local, so test and prod always use Entra.
+   */
+  ENTRA_AUTHORITY: optionalText.pipe(httpUrl("must be an http(s) URL").optional()),
+});
+
+/** The real Entra ID authority (S1-contracts §5: staff → Entra ID is an allowed outbound call). */
+export const ENTRA_AUTHORITY = "https://login.microsoftonline.com";
+
+/**
+ * Placeholder secret committed in `.env.example` for the local mock sign-in. It signs only local cookies and is
+ * rejected outside APP_ENV=local.
+ */
+export const EXAMPLE_AUTH_SECRET = "local-only-better-auth-secret-not-for-azure-0000";
+
+export const GRAPH_ADAPTERS = ["entra", "fake"] as const;
+export type GraphAdapterKind = (typeof GRAPH_ADAPTERS)[number];
+
+/** Worker: Microsoft Graph adapter for `roles.sync`; `fake` (fixture directory) only with APP_ENV=local. */
+export const workerEnvSchema = z.object({
+  GRAPH_ADAPTER: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(GRAPH_ADAPTERS, { error: `must be one of: ${GRAPH_ADAPTERS.join(", ")}` }).default("entra"),
+  ),
 });
 
 export const publicEnvSchema = z.object({

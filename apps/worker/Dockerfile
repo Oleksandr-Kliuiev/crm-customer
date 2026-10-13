@@ -20,8 +20,8 @@ COPY . .
 # packages (Next.js, ...) into node_modules, so start from an empty one. Workspace packages stay outside
 # node_modules (symlinked), because Node does not strip types from files under node_modules.
 RUN rm -rf node_modules && pnpm install --frozen-lockfile --offline --prod --no-runtime --filter "@crm/worker..."
-# Drop what the worker never loads: other apps and UI packages, tests and test helpers.
-RUN rm -rf apps/staff apps/public packages/ui packages/web packages/config tools \
+# Drop what the worker never loads: other apps, UI packages, the mock sign-in provider, tests and test helpers.
+RUN rm -rf apps/staff apps/public packages/ui packages/web packages/config packages/oidc-mock tools \
   && find apps packages -type d \( -name __int__ -o -name test -o -name testing \) -prune -exec rm -rf {} + \
   && find apps packages -name "*.test.ts" -delete
 

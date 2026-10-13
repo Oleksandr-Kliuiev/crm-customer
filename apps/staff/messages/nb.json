@@ -4,13 +4,200 @@
     "description": "Arbeidsflate for saksbehandlere"
   },
   "home": {
-    "title": "Velkommen",
-    "lead": "Arbeidsflaten er under oppbygging. Innlogging med Microsoft-kontoen din kommer snart.",
-    "status": "Plattformen kjører"
+    "title": "I dag",
+    "lead": "Her kommer arbeidskøen din: oppgaver, møter og innsendinger. Den bygges i neste trinn."
   },
   "notFound": {
     "title": "Fant ikke siden",
     "lead": "Siden finnes ikke, eller den er flyttet.",
     "back": "Til forsiden"
+  },
+  "signIn": {
+    "title": "Logg inn",
+    "lead": "Bruk Microsoft-kontoen du har fått av organisasjonen.",
+    "microsoft": "Logg inn med Microsoft",
+    "pending": "Sender deg videre til Microsoft …",
+    "failed": "Vi kunne ikke logge deg inn. Prøv igjen. Hvis det gjentar seg, kontakt IT og oppgi feilkoden.",
+    "errorCode": "Feilkode: {code}"
+  },
+  "signOut": {
+    "label": "Logg ut",
+    "failed": "Vi kunne ikke logge deg ut. Prøv igjen.",
+    "retry": "Prøv igjen",
+    "dismiss": "Lukk"
+  },
+  "noAccess": {
+    "title": "Ingen tilgang",
+    "page": "Du har ikke tilgang til denne siden.",
+    "noRoles": "Du har ingen rolle i CRM ennå. Be en administrator om å gi deg tilgang i Entra ID.",
+    "inactive": "Kontoen din er deaktivert i CRM. Kontakt en administrator.",
+    "rolesStale": "Vi kunne ikke bekrefte rollene dine. Logg inn på nytt.",
+    "home": "Til I dag",
+    "jury": "Til Mine vurderinger",
+    "signInAgain": "Logg inn på nytt",
+    "pageRequires": "Du har ikke tilgang til denne siden. {count, plural, one {Krever rollen {roles}.} other {Krever en av rollene {roles}.}}"
+  },
+  "roles": {
+    "Admin": "Administrator",
+    "Advisor": "Rådgiver",
+    "Viewer": "Leser",
+    "Jury": "Jurymedlem"
+  },
+  "jury": {
+    "title": "Mine vurderinger",
+    "lead": "Her ser du utlysningene du skal vurdere, med frist og fremdrift. Vurderingene kommer i et senere trinn.",
+    "empty": "Du har ingen vurderinger ennå",
+    "emptyLead": "Når en rådgiver gir deg søknader å vurdere, ser du dem her med frist og fremdrift."
+  },
+  "shell": {
+    "nav": {
+      "label": "Hovedmeny",
+      "today": "I dag",
+      "notifications": "Varsler",
+      "tasks": "Oppgaver",
+      "crm": "CRM",
+      "organizations": "Organisasjoner",
+      "people": "Personer",
+      "work": "Arbeid",
+      "applications": "Søknader",
+      "events": "Arrangementer",
+      "meetings": "Møter",
+      "tools": "Verktøy",
+      "forms": "Skjema",
+      "email": "E-post",
+      "settings": "Innstillinger",
+      "admin": "Admin",
+      "myReviews": "Mine vurderinger",
+      "comingSoon": "Kommer"
+    },
+    "search": {
+      "label": "Søk …",
+      "comingSoon": "Søk og kommandopalett kommer i neste trinn."
+    },
+    "menu": {
+      "open": "Meny"
+    },
+    "user": {
+      "label": "Brukermeny for {name}",
+      "guest": "Gjest",
+      "toCrm": "Til CRM"
+    },
+    "loading": "Laster …"
+  },
+  "errors": {
+    "title": "Vi kunne ikke laste siden",
+    "lead": "Prøv igjen om litt. Hvis det gjentar seg, kontakt IT og oppgi feilkoden.",
+    "retry": "Prøv igjen",
+    "code": "Feilkode: {code}"
+  },
+  "admin": {
+    "title": "Admin",
+    "sections": "Admin-seksjoner",
+    "users": {
+      "title": "Brukere og roller",
+      "lead": "Rollene styres i Entra ID (Enterprise applications → CRM → Users and groups). Her ser du hvem som har tilgang, og du kan avslutte øktene til en bruker.",
+      "caption": "Brukere i CRM",
+      "count": "{count, plural, one {# bruker} other {# brukere}}",
+      "columns": {
+        "name": "Navn",
+        "email": "E-post",
+        "roles": "Roller",
+        "guest": "Gjest",
+        "lastLogin": "Sist innlogget",
+        "active": "Aktiv",
+        "sessions": "Aktive økter",
+        "actions": "Handlinger"
+      },
+      "yes": "Ja",
+      "no": "Nei",
+      "never": "Aldri",
+      "noRoles": "Ingen rolle",
+      "active": "Aktiv",
+      "inactive": "Deaktivert",
+      "empty": "Ingen brukere ennå",
+      "emptyLead": "Brukere vises her etter første innlogging.",
+      "revoke": {
+        "button": "Avslutt økter",
+        "buttonLabel": "Avslutt økter for {name}",
+        "title": "Avslutte alle økter for {name}?",
+        "body": "{name} logges ut på alle enheter med en gang ({count, plural, =0 {ingen aktive økter nå} one {# aktiv økt} other {# aktive økter}}). Det kan ikke angres, men brukeren kan logge inn igjen hvis rollen fortsatt finnes i Entra ID.",
+        "confirm": "{count, plural, =0 {Avslutt økter} one {Avslutt # økt} other {Avslutt # økter}}",
+        "cancel": "Avbryt",
+        "pending": "Avslutter …",
+        "done": "Øktene til {name} er avsluttet: {count, plural, =0 {ingen aktive økter} one {# økt} other {# økter}}.",
+        "failed": "Vi kunne ikke avslutte øktene. Prøv igjen.",
+        "bodySelf": "Du blir logget ut på alle enheter, også denne ({count, plural, =0 {ingen aktive økter} one {# aktiv økt} other {# aktive økter}}). Det kan ikke angres, men du kan logge inn igjen med Microsoft.",
+        "confirmSelf": "Logg meg ut overalt"
+      }
+    },
+    "audit": {
+      "title": "Revisjonslogg",
+      "lead": "Hvem gjorde hva og når. Loggen kan ikke endres, og den slettes etter lagringstiden.",
+      "caption": "Hendelser i revisjonsloggen, nyeste først",
+      "filters": {
+        "label": "Filtre",
+        "action": "Hendelse",
+        "allActions": "Alle hendelser",
+        "from": "Fra dato",
+        "to": "Til dato",
+        "pageSize": "Rader per side",
+        "apply": "Bruk filtre",
+        "clear": "Nullstill filtre"
+      },
+      "columns": {
+        "time": "Tidspunkt",
+        "actor": "Utført av",
+        "action": "Hendelse",
+        "target": "Gjelder",
+        "details": "Detaljer"
+      },
+      "system": "System",
+      "unknownUser": "Ukjent bruker ({id})",
+      "results": "{count, plural, =0 {Ingen treff} other {# treff}}",
+      "range": "{from, number}–{to, number} av {total, number}",
+      "empty": "Ingen hendelser ennå",
+      "emptyFiltered": "Ingen treff for disse filtrene",
+      "pagination": {
+        "label": "Sider",
+        "previous": "Forrige",
+        "next": "Neste",
+        "page": "Side {page}"
+      },
+      "actions": {
+        "identity_sign_in": "Innlogging",
+        "identity_sign_out": "Utlogging",
+        "identity_access_denied": "Ingen tilgang",
+        "identity_roles_changed": "Roller endret",
+        "identity_user_deactivated": "Bruker deaktivert",
+        "identity_user_reactivated": "Bruker aktivert igjen",
+        "identity_sessions_revoked": "Økter avsluttet",
+        "audit_purged": "Gamle hendelser slettet",
+        "privacy_user_anonymized": "Bruker anonymisert"
+      },
+      "details": {
+        "roles": "Roller: {before} → {after}",
+        "none": "ingen",
+        "sourceSignIn": "ved innlogging",
+        "sourceRolesSync": "fra Entra ID (synkronisering)",
+        "guest": "Gjest",
+        "sessions": "{count, plural, =0 {ingen økter avsluttet} one {# økt avsluttet} other {# økter avsluttet}}",
+        "deleted": "{count, plural, =0 {ingen hendelser slettet} one {# hendelse slettet} other {# hendelser slettet}}",
+        "cutoff": "eldre enn {date}",
+        "action": "Gjaldt: {name}",
+        "restrictionInactive": "kontoen er deaktivert",
+        "restrictionNoRoles": "ingen rolle",
+        "restrictionRolesStale": "rollene kunne ikke bekreftes",
+        "departedStaff": "sluttet ansatt"
+      },
+      "policyActions": {
+        "staff_enter": "CRM",
+        "workspace_enter": "arbeidsflaten",
+        "dashboard_view": "I dag",
+        "admin_users_view": "Brukere og roller",
+        "admin_sessions_revoke": "avslutte økter",
+        "admin_audit_view": "Revisjonslogg",
+        "jury_assignments_view": "Mine vurderinger"
+      }
+    }
   }
 }

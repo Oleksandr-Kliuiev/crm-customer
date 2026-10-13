@@ -14,7 +14,7 @@
     }
   },
   "scripts": {
-    "dev": "pnpm --fail-if-no-match --parallel --filter \"./apps/*\" run dev",
+    "dev": "pnpm --fail-if-no-match --parallel --filter \"./apps/*\" --filter @crm/oidc-mock run dev",
     "typegen": "pnpm --fail-if-no-match --filter @crm/staff --filter @crm/public run typegen",
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "pnpm -r --parallel run typecheck && tsc -p tsconfig.json",
@@ -26,6 +26,7 @@
     "db:migrate": "pnpm --fail-if-no-match --filter @crm/db run migrate"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
     "@crm/config": "workspace:*",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.64.0",

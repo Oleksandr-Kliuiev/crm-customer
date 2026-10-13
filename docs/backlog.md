@@ -7,12 +7,12 @@
 
 | # | Пункт | Когда |
 |---|---|---|
-| 1 | Поля ролей, `active`, идентификаторы Entra в Better Auth — только серверные (input: false), лишние эндпоинты библиотеки отключены; тест попытки самоповышения и самореактивации через API входа | до приёмки S1.2 |
-| 2 | Проверка входа покрывает страницы и layout'ы `apps/staff`, а не только route handlers и server actions: тест-перечислитель по всем `page.tsx`/`layout.tsx`/`route.ts`; server actions — только в `actions.ts` | до приёмки S1.2 |
-| 3 | RLS: без контекста пользователя — запрет; политики `TO app_staff`; `app_worker` — явное исключение | до приёмки S1.2 |
+| 1 | Поля ролей, `active`, идентификаторы Entra в Better Auth — только серверные (input: false), лишние эндпоинты библиотеки отключены; тест попытки самоповышения и самореактивации через API входа | до приёмки S1.2 — реализовано в S1.2 шаг 1 (allowlist эндпоинтов, hooks, тесты `identity-sign-in.test.ts`); после ревью: update/create hooks **отказывают** записи с серверными полями (Better Auth сливает результат hook с исходными данными, «вырезание» не работало), колоночные гранты `app_staff` на `users` (миграция 0007), тесты `internalAdapter.updateUser` вне входа и входа по ID-токену через `/sign-in/social`; ждёт приёмки |
+| 2 | Проверка входа покрывает страницы и layout'ы `apps/staff`, а не только route handlers и server actions: тест-перечислитель по всем `page.tsx`/`layout.tsx`/`route.ts`; server actions — только в `actions.ts` | до приёмки S1.2 — реализовано: `apps/staff/src/app/routes.test.ts` (все расширения Next.js, metadata-маршруты, `generateMetadata`/`generateViewport` — guard или без данных, экспорты через `export { fn }`/`export default fn`/re-export в `actions.ts`); layout `(staff)` требует `workspace.enter` (jury-only → `/jury`); ждёт приёмки |
+| 3 | RLS: без контекста пользователя — запрет; политики `TO app_staff`; `app_worker` — явное исключение | до приёмки S1.2 — реализовано в S1.2 шаг 2: образец и правило в `packages/db/AGENTS.md`, тест `packages/db/src/__int__/rls.test.ts`, ждёт приёмки |
 | 4 | Соединения с БД: прямые (PgBouncer недоступен на Burstable), бюджет с учётом 35 пользовательских соединений B1ms и одновременной работы старой и новой ревизии; переменные `DATABASE_URL_*` для каждого приложения локально | S1.1 / S1.3 |
-| 5 | Анонимизация ушедших сотрудников — отдельная SECURITY DEFINER функция для worker | S1.2 |
-| 6 | Спайк Better Auth: scopes без `User.Read`/`offline_access`, явное сопоставление `oid`, `emailVerified`, HMAC с ключом для IP/User-Agent, отключение продления сессии и cookie-кэша | S1.2 |
+| 5 | Анонимизация ушедших сотрудников — отдельная SECURITY DEFINER функция для worker | S1.2 — реализовано в шаге 2: `privacy.anonymize_user` (миграция 0006), задача `privacy.retention`, `users.deactivated_at` от `roles.sync`; ждёт приёмки |
+| 6 | Спайк Better Auth: scopes без `User.Read`/`offline_access`, явное сопоставление `oid`, `emailVerified`, HMAC с ключом для IP/User-Agent, отключение продления сессии и cookie-кэша | S1.2 — итоги: [spikes/s1.2-better-auth-entra.md](spikes/s1.2-better-auth-entra.md) |
 | 7 | Выдача user-delegation SAS: роль `Storage Blob Delegator` на уровне аккаунта хранилища | S1.3 |
 | 8 | Чек-лист ИТ клиента: назначение `Application.Read.All` для `id-worker`, optional claims `acct`/`email`, настройки гостевого доступа, `amr` в событии входа | S1.3 |
 | 9 | pnpm `minimumReleaseAge`, `--frozen-lockfile` везде | S1.1 |
@@ -21,7 +21,7 @@
 
 | # | Пункт | Этап |
 |---|---|---|
-| 10 | `roles.sync`: поведение при сбоях Graph, отказ при устаревших ролях, пагинация; гарантия задержки пересмотреть | S1.2–S1.3 |
+| 10 | `roles.sync`: поведение при сбоях Graph, отказ при устаревших ролях, пагинация; гарантия задержки пересмотреть | S1.2–S1.3 — S1.2: сбой Graph ничего не пишет, роли старше 60 мин не действуют, частичный список не применяется; пагинация — в адаптере S1.3 |
 | 11 | Журнал удалений хранить отдельно от основной БД, чтобы восстановление из бэкапа не откатывало удаления | до запуска prod |
 | 12 | Результат сканирования загрузок — из доверенного канала с привязкой к версии файла, не из изменяемых тегов | S2 |
 | 13 | Отдельные правила для типов публичных маршрутов: health, формы, ссылки из писем, вебхуки | S2 |
@@ -39,3 +39,16 @@
 | 25 | Интеграционные порты (Graph, почта, подписание) в `JobContext` worker — вместе с первыми адаптерами `packages/integrations/*` | S1.3 |
 | 26 | `eslint-plugin-react@7.37.5` (ради `react/jsx-no-literals`) объявляет peer `eslint` до `^9.7`, а в репозитории ESLint 10; исключение записано в `pnpm-workspace.yaml` (`peerDependencyRules`). Перейти на версию с поддержкой ESLint 10 или заменить правило своим в плагине `crm` и снять исключение | при выходе версии / S2 |
 | 27 | Public: текст кнопок и полей 16 px (design-system §9.2, tokens §6 «всегда, без `md:text-sm`»); в S1.1 высота целей уже 44 px (`--control-h-public`), а `Button` рисует `text-sm` | S2 (публичные формы) |
+| 28 | `roles.sync`: раскрытие групповых назначений ролей (транзитивное членство, `GroupMember.Read.All`) — сейчас только прямые назначения пользователей | по запросу клиента |
+| 29 | Better Auth rate limit берёт IP из первого `X-Forwarded-For`: проверить поведение ingress Container Apps и при необходимости задать `advanced.ipAddress` (доверенный прокси) | S1.3 |
+| 30 | Выход: нужен ли выход из Entra (front-channel `/oauth2/v2.0/logout`) после выхода из CRM; возврат на исходный URL после входа (design-system §6.8) | возврат реализован в S1.2 шаг 3 (`apps/staff/src/server/return-path.ts`, proxy-заголовок, `?next=`); выход из Entra — решение на гейте |
+| 31 | Срок `staff.departed` (через сколько после снятия назначения анонимизировать ушедших сотрудников) — решение клиента; до записи правила Admin анонимизация не выполняется | до prod |
+| 32 | Экспорт данных сотрудника (ст. 15/20): включать ли записи `audit_log`, где он актор; сейчас экспорт identity — только `users` и `sessions` | S2 (запросы субъектов) |
+| 33 | SQL-функции `audit`/`privacy` генерируют `id` через `gen_random_uuid()` (v4), а не UUIDv7 приложения; при переходе на PostgreSQL 18 — `uuidv7()` | при обновлении PostgreSQL |
+| 34 | `DataTable` по design-system §8 (TanStack Table, nuqs, построчный фокус J/K, выделение, плотность): в S1.2 `/admin/users` и `/admin/audit` — семантическая `<table>` в фокусируемом `region`, пагинация и фильтры — обычные ссылки и GET-форма в URL; построчный фокус и общий компонент — с первыми списками S2 | S2 |
+| 35 | Каркас staff в S1.2 упрощён: ниже 768 px навигация — раскрывающееся «Meny» (`<details>` в `mobile-menu.tsx`; закрывается по Esc, при переходе и при уходе фокуса) вместо нижней панели и `Drawer`; боковая панель между 768 и 1023 px остаётся полной (16rem), а не рейкой иконок 3rem (design-system §3.1) — вместе с `Drawer` и Tooltip; кнопка «Søk …» — заглушка (`aria-disabled`, палитра Ctrl/⌘ K в S2); «Favoritter», «+ Ny», «Hjelp»/«Hurtigtaster» в меню пользователя — с соответствующими функциями | S2 |
+| 36 | Тема в staff по-прежнему пишется клиентом в cookie (`crm_theme`); design-system §11 предлагает с S1.2 server action — не нужно, пока тема — настройка устройства, а не учётки; язык с S1.2 хранится в `users.locale` (`setLocaleAction`) | решение на гейте |
+| 37 | Отказ на страницах — redirect на `/no-access?action=…` (200), HTTP 403 — у route handlers (`requireApiUser`); `forbidden()` Next.js 16.4 экспериментальный (`authInterrupts`) и не используется | при стабилизации API |
+| 38 | Фильтр дат `/admin/audit`: дни считаются по Europe/Oslo с учётом DST (`audit/_components/oslo-day.ts`, закрыто после ревью S1.2). Осталось: нативный `<input type="date">` показывает формат языка браузера (возможно `mm/dd/yyyy`), а не `dd.mm.åååå`/`dd/mm/yyyy` (design-system §5.2, §10.3) — заменить на `DateInput` | S2 (вместе с `DateInput`) |
+| 39 | `/admin/users`: ссылка «Administrer roller i Entra ID» (design-system §4.11) на страницу «Users and groups» корпоративного приложения — нужен object id service principal из реальной регистрации (у мока ссылки нет); пока путь описан текстом в `admin.users.lead` | S1.3 (вместе с регистрацией в Entra) |
+| 40 | Тест маршрутов принимает вызов guard в любом месте тела; требование «guard — первое `await`» (до чтения данных) не проверяется | при первом нарушении / S2 |

@@ -23,9 +23,27 @@ const helpers = { job: { id: "42", attempts: 1, max_attempts: 3 } } as unknown a
 
 describe("buildTaskList", () => {
   it("registers platform.ping from the module job maps", async () => {
-    const tasks = buildTaskList(moduleJobs, deps);
+    const tasks = buildTaskList(moduleJobs({ graph: null }), deps);
     expect(Object.keys(tasks)).toContain("platform.ping");
     await expect(tasks["platform.ping"]?.({}, helpers)).resolves.toBeUndefined();
+  });
+
+  it("schedules roles.sync every 15 minutes and refuses to run it without a Graph adapter", async () => {
+    const maps = moduleJobs({ graph: null });
+    const item = buildCronItems(maps).find((cron) => cron.identifier === "roles.sync");
+    if (item === undefined) throw new Error("roles.sync is not scheduled");
+    // S1-contracts §4: role changes take effect within 15 minutes.
+    const at = (min: number, hour = 9) => item.match({ min, hour, date: 13, month: 10, dow: 2 });
+    expect([0, 15, 30, 45].map((min) => at(min))).toEqual([true, true, true, true]);
+    expect([5, 14, 16, 59].map((min) => at(min))).toEqual([false, false, false, false]);
+    expect(at(0, 3)).toBe(true);
+    const tasks = buildTaskList(maps, deps);
+    await expect(tasks["roles.sync"]?.({}, helpers)).rejects.toThrow("domain_error:precondition_failed");
+  });
+
+  it("schedules privacy.retention", () => {
+    const items = buildCronItems(moduleJobs({ graph: null }));
+    expect(items.map((item) => item.identifier)).toContain("privacy.retention");
   });
 
   it("passes job metadata to the handler", async () => {

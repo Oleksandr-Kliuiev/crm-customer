@@ -25,10 +25,13 @@
   },
   "devDependencies": {
     "@crm/config": "workspace:*",
+    "@crm/integrations": "workspace:*",
+    "@crm/oidc-mock": "workspace:*",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "better-auth": "1.7.7",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.3",
     "vitest": "^5.0.3"

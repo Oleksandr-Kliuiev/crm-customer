@@ -108,7 +108,7 @@ describe("worker runs platform.ping", () => {
       return result.rows.flatMap((row) => [...row.src.matchAll(/WHEN '([^']+)' THEN/g)].map((match) => match[1]));
     });
     expect(allowlisted.length).toBeGreaterThan(0);
-    const registered = new Set(moduleJobs.flatMap((map) => Object.keys(map)));
+    const registered = new Set(moduleJobs({ graph: null }).flatMap((map) => Object.keys(map)));
     expect(allowlisted.filter((task) => task === undefined || !registered.has(task))).toEqual([]);
   });
 });

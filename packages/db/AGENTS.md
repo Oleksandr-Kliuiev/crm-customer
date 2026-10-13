@@ -26,3 +26,13 @@
   и default privileges для объектов будущих версий.
 - Graphile Worker включает RLS на своих `_private_*` таблицах без политик. Миграция `0002` даёт `app_worker`
   политику `app_worker_all`; обновление Graphile Worker с новой RLS-таблицей требует новой миграции с тем же блоком.
+- Колоночные гранты там, где приложению нужны не все колонки (миграция 0007): `app_staff` обновляет в `users` только
+  поля входа и `locale` (не `active`, `deactivated_at`, `entra_oid`, `tenant_id`); в `audit_log` приложения вставляют
+  всё, кроме `occurred_at` (только DEFAULT now()). Тест `migrate.test.ts` перечисляет эти колонки.
+- Схемы функций: `queue` (очередь), `audit` (`purge_before`, триггер append-only), `privacy` (`anonymize_user`).
+  Таблицы модулей — в `public`. SECURITY DEFINER — только с `SET search_path = pg_catalog, pg_temp`, полными именами
+  объектов и `REVOKE ALL ... FROM PUBLIC` + явный GRANT EXECUTE; тест `migrate.test.ts` перечисляет их.
+- RLS для таблиц модулей (бэклог 3; образец — `src/__int__/rls.test.ts`): `ENABLE ROW LEVEL SECURITY`; политики
+  `TO app_staff` читают пользователя через `nullif(current_setting('app.user_id', true), '')::uuid` (после транзакции
+  настройка читается как `''`, а не NULL); без контекста — ноль строк; `app_worker` — явная политика `USING (true)`;
+  `app_public` — без грантов. Контекст задаёт только `withUserContext` внутри транзакции.

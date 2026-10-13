@@ -31,7 +31,10 @@
 `focus-ring`, состояния признаком ≥ 3:1, `control-fill` вместо `bg-input/N`, высоты через `--control-h`, анимации
 под `motion-safe:`); запрещённые классы ловит правило ESLint `crm/design-classes` (tokens §10).
 
-Сейчас в каркасе только `Button` (плюс вариант `destructive-solid`) и `DropdownMenu`.
+Сейчас в пакете `Button` (плюс вариант `destructive-solid`), `DropdownMenu`, `Badge` (оттенки `*-subtle`, всегда с
+текстом) и `Table` (с `TableRegion`: фокусируемая прокручиваемая область с `aria-labelledby`, design-system §8);
+свой паттерн — `PageHeader` (`@crm/ui/page-header`, design-system §4.1). `Badge` и `Table` написаны вручную по образцу shadcn
+(base-vega) сразу с правками §5.3.
 
 ## Тема, язык, форматы
 
