@@ -34,7 +34,7 @@ S1.4 — [S1.4-hostinger.md](stages/S1.4-hostinger.md) §2–§3. Ответы �
 Факты, зависящие от времени, перепроверяются перед этапом, который на них опирается: инструменты (pnpm 11.11.0 —
 проверено локально 2026-10-12) — S1.1; версии и известные уязвимости Caddy, ClamAV, pgBackRest, restic, образа PostgreSQL —
 S1.3; планы, цены, ДЦ, условия, DPA и субпроцессоры Hostinger, цены и средства защиты хранилищ копий (object lock, политики),
-мониторинг (тариф Sentry Developer), лимиты GHCR, состояние сервера стенда (Hostinger API, только чтение) — S1.4; переход ClamAV на новый LTS — до 2027-08-15;
+монитор доступности, лимиты GHCR, состояние сервера стенда (Hostinger API, только чтение) — S1.4; переход ClamAV на новый LTS — до 2027-08-15;
 регистрации Entra, сроки учётных данных, биллинг гостей B2B — S1.4; Brevo и его вебхуки — S2; ИИ-провайдеры
 ([feasibility.md](feasibility.md) §3.3: Azure OpenAI EU, Mistral EU, Claude через Bedrock/Vertex, OpenAI EU) — S3;
 Bookings, Graph, провайдеры и уровни подписи BankID — S4.

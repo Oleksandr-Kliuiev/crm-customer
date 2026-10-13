@@ -42,7 +42,7 @@ S1.1: монорепозиторий, платформа, очередь, при
 | Тест токенов (темы, `@theme`, контраст, hex; шкалы, тени, фокус — `tokens-scale.test.ts`) и lint запрещённых классов | `packages/ui/src/styles/tokens.test.ts`, `tokens-scale.test.ts` + `tokens-spec/` (`expected.ts` — таблицы из tokens.md), `packages/config/eslint/design-classes.js` | — |
 | Шрифт Inter (только staff) | `apps/staff/src/app/fonts.ts` | — |
 | Строки интерфейса приложения | `apps/<app>/messages/{nb,en}.json` (общие — `packages/ui/messages/`) | — |
-| Телеметрия: OpenTelemetry с редактированием URL (до S1.3 — экспорт в Application Insights; S1.3 удаляет экспортёр и добавляет отчёты об ошибках) | `packages/telemetry/src/` (`start.ts`, `redacting-span-processor.ts`); вызов — `apps/*/src/instrumentation-node.ts`, `apps/worker/src/main.ts` | — |
+| Телеметрия: OpenTelemetry с редактированием URL (до S1.3 — экспорт в Application Insights; S1.3 удаляет экспортёр; внешнего сервиса ошибок пока нет) | `packages/telemetry/src/` (`start.ts`, `redacting-span-processor.ts`); вызов — `apps/*/src/instrumentation-node.ts`, `apps/worker/src/main.ts` | — |
 | Интеграционные тесты: очередь, гранты, повторный migrate | `packages/db/src/__int__/` (`queue.test.ts`, `migrate.test.ts`) | — |
 | Интеграционные тесты: worker выполняет `platform.ping` | `apps/worker/test/int/ping.test.ts` | — |
 | Интеграционные тесты: заголовки, CSP, healthz/readyz на standalone-сервере | `apps/staff/test/int/server.test.ts`, `apps/public/test/int/server.test.ts` | — |

@@ -117,7 +117,7 @@ PII-реестр `identity`: `users.email`, `users.display_name`, `sessions.ip_h
 `requireUser()` проваливает тест.
 
 Разрешённые исходящие вызовы вне worker: staff → Entra ID (вход), staff/public → Brreg (только чтение, через адаптер),
-public → сервис капчи (проверка токена), staff/public → сервис отчётов об ошибках (GlitchTip или Sentry, без PII).
+public → сервис капчи (проверка токена), staff/public → сервис отчётов об ошибках (GlitchTip или Sentry, без PII) — когда он появится (бэклог 43).
 Файлы — не внешний вызов: тома сервера через `StoragePort` (public — запись только в `inbox-public`, staff — чтение `files`
 и запись в `inbox-staff`; `quarantine` и `files` пишет только worker); до 2026-10-13 здесь стояло «staff/public → Blob
 (выдача SAS / запись в карантин)».

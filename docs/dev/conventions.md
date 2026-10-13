@@ -17,7 +17,7 @@
 | Валидация | Zod | на всех границах |
 | i18n | next-intl | `nb` (норвежский bokmål) по умолчанию, `en`; во всех интерфейсах, включая публичные формы |
 | Тесты | Vitest, Testcontainers, Playwright + axe | — |
-| Телеметрия | OpenTelemetry (редактирование URL); ошибки — Sentry SDK → GlitchTip | до S1.3 — экспорт в Application Insights; с S1.3 экспортёра нет, отчёты об ошибках выключены без DSN |
+| Телеметрия | OpenTelemetry (редактирование URL); ошибки — только логгер без PII | до S1.3 — экспорт в Application Insights; с S1.3 экспортёра нет; внешний сервис ошибок — позже (бэклог 43) |
 
 Версии фиксируются lockfile в S1.1. Мажорные обновления — отдельной задачей с прогоном всех проверок.
 
@@ -36,7 +36,7 @@ packages/
   integrations/ <сервис>/port.ts, adapter.ts, fake.ts, fixtures/
   ui/           компоненты shadcn/ui, токены темы, RootDocument/AppShell, общие строки, общий рендер форм
   web/          общее для Next.js-приложений: CSP и заголовки, proxy с nonce, пробы healthz/readyz, тестовые помощники
-  telemetry/    OpenTelemetry с редактированием URL, исключений и PII; отчёты об ошибках (S1.3)
+  telemetry/    OpenTelemetry с редактированием URL, исключений и PII
   emails/       layout писем (React Email)
   config/       общие tsconfig, eslint, vitest
 infra/          compose.yaml, compose.{local,prod}.yaml, caddy/, postgres/, backup/, host/, scripts/, secrets/ (S1.3–S1.4)
@@ -90,8 +90,7 @@ packages/core/src/<модуль>/
   с `Content-Disposition: attachment` (`filename*`), `nosniff` и `Content-Security-Policy: default-src 'none'; sandbox`;
   пути на томах генерирует сервер; приложения пишут только в свой inbox (architecture §12).
 - Логи — структурированный JSON с correlation id; персональные данные — только идентификаторами;
-  тела форм и вебхуков не логируются. Ошибки задач worker — без PII в тексте (он сохраняется в `last_error`);
-  отчёты об ошибках — через `beforeSend`/`beforeBreadcrumb` с `redact-url.ts`.
+  тела форм и вебхуков не логируются. Ошибки задач worker — без PII в тексте (он сохраняется в `last_error`).
 - Ошибки: доменные — типизированные (`DomainError` с кодом); неожиданные — в лог с correlation id,
   пользователю — общий текст.
 
