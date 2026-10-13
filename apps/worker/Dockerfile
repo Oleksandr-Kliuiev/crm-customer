@@ -2,7 +2,7 @@
 # apps/worker image: Graphile Worker on Node 24 (TypeScript sources run directly via type stripping), non-root.
 # Build from the repository root:
 #   docker build -f apps/worker/Dockerfile -t crm-worker .
-# The same image can run migrations (S1.3 job-migrate): node packages/db/src/migrate/cli.ts
+# The same image runs migrations (the `migrate` service of the stack, S1.3): node packages/db/src/migrate/cli.ts
 ARG NODE_IMAGE=node:24.21.0-alpine3.24@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1
 
 FROM ${NODE_IMAGE} AS pnpm

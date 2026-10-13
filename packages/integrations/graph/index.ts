@@ -1,5 +1,5 @@
-// Microsoft Graph integration (conventions §8). The real adapter (managed identity, Application.Read.All) joins in
-// S1.3 together with the other worker ports (backlog item 25); until then the worker refuses to sync roles in Azure.
+// Microsoft Graph integration (conventions §8). The real adapter (`crm-worker` registration with a certificate,
+// Application.Read.All) joins in S1.3 step 2 (backlog item 25); until then roles.sync works only with GRAPH_ADAPTER=fake.
 export {
   type AppRoleAssignment,
   type AppRoleAssignmentSnapshot,

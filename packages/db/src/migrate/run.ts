@@ -5,7 +5,7 @@ import { migrate as drizzleMigrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { grantAppMemberships, prepareRoles } from "../bootstrap/apply.ts";
 import { type BootstrapPlan, planLocalBootstrap } from "../bootstrap/plan.ts";
-import { createPool, type EntraTokenProvider } from "../client.ts";
+import { createPool } from "../client.ts";
 import { MIGRATOR_ROLE } from "../roles.ts";
 import { migrateGraphileWorker } from "./graphile.ts";
 
@@ -16,8 +16,6 @@ export const DRIZZLE_MIGRATIONS_TABLE = "__drizzle_migrations";
 export interface MigrateOptions {
   readonly env: Env;
   readonly logger: Logger;
-  /** Azure (S1.3): token provider for the managed identity connection. */
-  readonly entraToken?: EntraTokenProvider;
 }
 
 async function withAdminClient<T>(plan: BootstrapPlan, run: (client: pg.Client) => Promise<T>): Promise<T> {
@@ -55,7 +53,6 @@ export async function runMigrate(options: MigrateOptions): Promise<void> {
     applicationName: "crm-migrate",
     logger,
     role: MIGRATOR_ROLE,
-    ...(options.entraToken === undefined ? {} : { entraToken: options.entraToken }),
   });
   try {
     await assertMigratorSession(pool);

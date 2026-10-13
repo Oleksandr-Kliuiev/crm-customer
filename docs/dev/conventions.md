@@ -11,13 +11,13 @@
 | Пакеты | pnpm 11, workspaces | поле `packageManager`; в CI — `--frozen-lockfile` |
 | Язык | TypeScript strict | плюс `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` |
 | Веб | Next.js App Router, React, Tailwind, shadcn/ui | `output: "standalone"`; актуальная стабильная версия фиксируется в S1.1 |
-| БД | PostgreSQL 17 (Debian-образ; dev, тесты и prod — один мажор и одна база образа), Drizzle ORM + drizzle-kit | SQL-миграции в git |
+| БД | PostgreSQL 18 (Debian-образ; dev, тесты и prod — один мажор и одна база образа), Drizzle ORM + drizzle-kit | SQL-миграции в git |
 | Очередь | Graphile Worker | схему очереди мигрирует `pnpm db:migrate`, в стеке — сервис `migrate` |
 | Вход | Better Auth, провайдер Microsoft (Entra ID) | ADR D3; спайк в S1.2 |
 | Валидация | Zod | на всех границах |
 | i18n | next-intl | `nb` (норвежский bokmål) по умолчанию, `en`; во всех интерфейсах, включая публичные формы |
 | Тесты | Vitest, Testcontainers, Playwright + axe | — |
-| Телеметрия | OpenTelemetry (редактирование URL); ошибки — только логгер без PII | до S1.3 — экспорт в Application Insights; с S1.3 экспортёра нет; внешний сервис ошибок — позже (бэклог 43) |
+| Телеметрия | OpenTelemetry (редактирование URL); ошибки — только логгер без PII | экспортёра нет (S1.3 удалил Application Insights; OTLP — при потребности, D26); внешний сервис ошибок — позже (бэклог 43) |
 
 Версии фиксируются lockfile в S1.1. Мажорные обновления — отдельной задачей с прогоном всех проверок.
 
@@ -130,7 +130,7 @@ packages/core/src/<модуль>/
 | Уровень | Инструмент | Что покрывает | Где |
 |---|---|---|---|
 | Unit | Vitest | доменная логика, политики, маппинг, валидация | рядом с кодом |
-| Интеграционные | Vitest + Testcontainers (PostgreSQL 17) | сервисы с БД, миграции, гранты, RLS, задачи | `__int__/` модулей, `apps/*/test/int` |
+| Интеграционные | Vitest + Testcontainers (PostgreSQL 18) | сервисы с БД, миграции, гранты, RLS, задачи | `__int__/` модулей, `apps/*/test/int` |
 | E2E | Playwright + axe | ключевые сценарии по ролям | `apps/staff/e2e`, `apps/public/e2e` |
 | Контрактные | Vitest + fixtures | адаптеры интеграций | `packages/integrations/*` |
 | Бюджет контекста | Vitest | файлы ≤ 700 строк | `tools/context-budget.test.ts` |

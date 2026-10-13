@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ConfigError } from "@crm/core/platform";
 import { describe, expect, it } from "vitest";
 import { planLocalBootstrap } from "./plan.ts";
@@ -75,5 +78,20 @@ describe("planLocalBootstrap", () => {
     const missing = new Set(["DATABASE_URL_ADMIN", "DATABASE_URL_WORKER"]);
     const rest = Object.fromEntries(Object.entries(localEnv).filter(([name]) => !missing.has(name)));
     expect(issuesOf(rest)).toEqual(["DATABASE_URL_ADMIN", "DATABASE_URL_WORKER"]);
+  });
+
+  it("reads the URLs from <NAME>_FILE as well, but not both forms at once", () => {
+    const dir = mkdtempSync(join(tmpdir(), "crm-bootstrap-"));
+    try {
+      const adminFile = join(dir, "admin");
+      writeFileSync(adminFile, `${url("postgres", "file-pw")}\n`);
+      const plan = planLocalBootstrap({ ...localEnv, DATABASE_URL_ADMIN: "", DATABASE_URL_ADMIN_FILE: adminFile });
+      expect(plan.adminUrl).toBe(url("postgres", "file-pw"));
+      expect(issuesOf({ ...localEnv, DATABASE_URL_ADMIN_FILE: adminFile })).toEqual([
+        "DATABASE_URL_ADMIN, DATABASE_URL_ADMIN_FILE",
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

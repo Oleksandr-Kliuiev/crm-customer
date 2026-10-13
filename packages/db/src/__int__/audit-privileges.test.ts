@@ -154,10 +154,12 @@ describe("audit.purge_before", () => {
       expect(Number(purge.rows[0]?.deleted)).toBe(1);
       const left = await client.query("select id from audit_log where id = any($1::uuid[])", [[old, recent]]);
       expect(left.rows).toEqual([{ id: recent }]);
-      const record = await client.query(
-        "select actor_user_id, details->>'deleted' as deleted from audit_log where action = 'audit.purged' and correlation_id = 'int-purge'",
+      const record = await client.query<{ id: string; actor_user_id: string | null; deleted: string }>(
+        "select id, actor_user_id, details->>'deleted' as deleted from audit_log where action = 'audit.purged' and correlation_id = 'int-purge'",
       );
-      expect(record.rows).toEqual([{ actor_user_id: null, deleted: "1" }]);
+      // PostgreSQL 18: the function generates UUIDv7 ids like the application (migration 0008, backlog 33).
+      expect(record.rows.map((row) => [row.actor_user_id, row.deleted])).toEqual([[null, "1"]]);
+      expect(record.rows[0]?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/);
     });
   });
 

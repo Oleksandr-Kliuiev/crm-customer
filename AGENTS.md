@@ -56,7 +56,7 @@ production-like стек (S1.3), затем VPS Hostinger (S1.4); вход че�
 | Команда | Что делает |
 |---|---|
 | `pnpm install --frozen-lockfile` | зависимости |
-| `docker compose up -d` | зависимости для `pnpm dev`: PostgreSQL 17 (127.0.0.1:5433), Mailpit (Azurite — до S1.3); до этого `cp .env.example .env` |
+| `docker compose up -d` | зависимости для `pnpm dev`: PostgreSQL 18 (127.0.0.1:5433), Mailpit; до этого `cp .env.example .env`; после смены мажора PostgreSQL — `docker compose down -v` |
 | `pnpm db:migrate` | локальный bootstrap ролей, схема Graphile Worker, SQL-миграции; повторный запуск — no-op |
 | `pnpm dev` | staff (http://localhost:3000), public (http://localhost:3001), worker; переменные — из корневого `.env` |
 | `pnpm typegen` | типы маршрутов Next.js (`next-env.d.ts`, `.next/types`; в .gitignore) — нужны lint и typecheck |

@@ -18,7 +18,7 @@ let worker: DatabaseHandle;
 beforeAll(async () => {
   harness = await startAuthHarness();
   const logger = createLogger({ level: "silent", service: "worker" });
-  worker = createDb({ kind: "url", url: harness.db.urls.worker, poolMax: 2 }, { applicationName: "crm-int-worker", logger });
+  worker = createDb({ url: harness.db.urls.worker, poolMax: 2 }, { applicationName: "crm-int-worker", logger });
 });
 
 afterEach(() => {

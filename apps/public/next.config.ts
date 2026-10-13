@@ -22,8 +22,8 @@ const nextConfig: NextConfig = {
   // the dynamic `[locale]` segment, so a `[locale]/not-found.tsx` alone is only rendered after hydration.
   experimental: { globalNotFound: true },
   reactStrictMode: true,
-  transpilePackages: ["@crm/core", "@crm/db", "@crm/telemetry", "@crm/ui", "@crm/web"],
-  serverExternalPackages: ["@azure/monitor-opentelemetry", "pg"],
+  transpilePackages: ["@crm/core", "@crm/db", "@crm/ui", "@crm/web"],
+  serverExternalPackages: ["pg"],
   headers() {
     return Promise.resolve([
       { source: "/:path*", headers: staticSecurityHeaders("public") },

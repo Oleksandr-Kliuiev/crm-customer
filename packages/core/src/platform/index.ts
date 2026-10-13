@@ -1,9 +1,11 @@
 // Public API of the platform module. Other modules and apps import only from here (`@crm/core/platform`).
 export {
   APP_ENVS,
+  ADMIN_URL_VARIABLE,
   APP_NAMES,
   type AppEnv,
   type AppName,
+  BOOTSTRAP_SECRET_VARIABLES,
   DATABASE_URL_VARIABLE,
   ENTRA_AUTHORITY,
   GRAPH_ADAPTERS,
@@ -13,8 +15,6 @@ export {
 export {
   type ConfigByApp,
   type DatabaseConfig,
-  type DatabaseEntraConfig,
-  type DatabaseUrlConfig,
   type Env,
   loadConfig,
   type MigrateConfig,
@@ -24,6 +24,7 @@ export {
   type WorkerConfig,
 } from "./config/load.ts";
 export { parseFrameAncestors } from "./config/frame-ancestors.ts";
+export { requireSecrets } from "./config/secrets.ts";
 export {
   ConfigError,
   type ConfigIssue,
@@ -64,6 +65,7 @@ export {
   type JobSchedule,
   TASK_NAME,
 } from "./jobs/define.ts";
+export { FAILED_JOB_KEEP_DAYS, purgeFailedJobs } from "./jobs/failed.ts";
 export { jobs as platformJobs } from "./jobs.ts";
 export {
   type ErasureReport,

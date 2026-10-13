@@ -10,7 +10,7 @@
 | `schema.ts` | `retention_rules`, `erasure_log` |
 | `registry.ts` | `PII_REGISTRIES` (реестры модулей `<модуль>/pii.ts`), `exportSubject` |
 | `registry.test.ts` | тест полноты: колонки с `pii()` во всех `*/schema.ts` = колонки реестров |
-| `retention.ts`, `jobs.ts` | `applyRetention` и ежедневная задача `privacy.retention` (03:30 UTC) |
+| `retention.ts`, `jobs.ts` | `applyRetention` и ежедневная задача `privacy.retention` (03:30 UTC); она же удаляет окончательно упавшие задачи очереди старше 14 дней (`platform` — `purgeFailedJobs`) |
 
 ## Правила
 

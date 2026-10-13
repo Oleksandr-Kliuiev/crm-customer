@@ -34,6 +34,7 @@
 - Схемы функций: `queue` (очередь), `audit` (`purge_before`, триггер append-only), `privacy` (`anonymize_user`).
   Таблицы модулей — в `public`. SECURITY DEFINER — только с `SET search_path = pg_catalog, pg_temp`, полными именами
   объектов и `REVOKE ALL ... FROM PUBLIC` + явный GRANT EXECUTE; тест `migrate.test.ts` перечисляет их.
+  Идентификаторы в SQL-функциях — `uuidv7()` (PostgreSQL 18, миграция 0008), как в приложении.
 - RLS для таблиц модулей (бэклог 3; образец — `src/__int__/rls.test.ts`): `ENABLE ROW LEVEL SECURITY`; политики
   `TO app_staff` читают пользователя через `nullif(current_setting('app.user_id', true), '')::uuid` (после транзакции
   настройка читается как `''`, а не NULL); без контекста — ноль строк; `app_worker` — явная политика `USING (true)`;

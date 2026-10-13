@@ -1,8 +1,8 @@
 import { createLogger, loadConfig, type WorkerConfig } from "@crm/core/platform";
 
 /**
- * Worker process: Graphile Worker running module tasks as the `app_worker` group (DATABASE_URL_WORKER locally,
- * managed identity in Azure). SIGTERM/SIGINT stop it gracefully: running jobs finish, then the pool closes.
+ * Worker process: Graphile Worker running module tasks as the `app_worker` group (DATABASE_URL_WORKER, or
+ * DATABASE_URL_WORKER_FILE). SIGTERM/SIGINT stop it gracefully: running jobs finish, then the pool closes.
  */
 const SHUTDOWN_GRACE_MS = 25_000;
 
@@ -15,14 +15,6 @@ try {
   process.exit(1);
 }
 const logger = createLogger({ level: config.logLevel, service: "worker" });
-
-let stopTelemetry: (() => Promise<void>) | undefined;
-if (config.appInsightsConnectionString !== null) {
-  // Before importing pg/graphile-worker, so the instrumentations can patch them.
-  const { startTelemetry } = await import("@crm/telemetry");
-  stopTelemetry = await startTelemetry({ serviceName: "crm-worker", connectionString: config.appInsightsConnectionString });
-  logger.info("telemetry.started");
-}
 
 const { startWorker } = await import("./runner.ts");
 const worker = await startWorker(config, logger);
@@ -40,7 +32,6 @@ async function shutdown(signal: string): Promise<void> {
   forceExit.unref();
   try {
     await worker.stop(signal);
-    await stopTelemetry?.();
     logger.info("worker.stopped");
   } catch (error) {
     logger.error("worker.stop_failed", { error });

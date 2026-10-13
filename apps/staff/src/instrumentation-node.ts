@@ -1,18 +1,12 @@
 /** Node.js-only startup work, imported from instrumentation.ts behind the NEXT_RUNTIME guard (keeps it out of Edge). */
 export async function registerNode(): Promise<void> {
-  const { getConfig, getLogger } = await import("./server/config.ts");
-  let config: ReturnType<typeof getConfig>;
+  const { getConfig } = await import("./server/config.ts");
   try {
-    config = getConfig();
+    getConfig();
   } catch (error) {
-    // Next.js would keep serving 500s; exit instead so the platform shows a failed revision (fail fast).
+    // Next.js would keep serving 500s; exit instead so the container is restarted and the failure is visible.
     const { createLogger } = await import("@crm/core/platform");
     createLogger({ level: "info", service: "staff" }).fatal("config.invalid", { error });
     process.exit(1);
-  }
-  if (config.appInsightsConnectionString !== null) {
-    const { startTelemetry } = await import("@crm/telemetry");
-    await startTelemetry({ serviceName: "crm-staff", connectionString: config.appInsightsConnectionString });
-    getLogger().info("telemetry.started");
   }
 }

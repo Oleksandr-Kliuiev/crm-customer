@@ -2,7 +2,7 @@
  * Microsoft Graph port used by the worker (invariant 3: side effects and Graph calls only from apps/worker).
  * S1.2 needs one read: who is assigned which app role of the CRM enterprise application.
  *
- * Semantics of the real adapter (S1.3, `Application.Read.All` for `id-worker`, docs/ops/entra-app-registration.md):
+ * Semantics of the real adapter (S1.3, `Application.Read.All` for `crm-worker`, docs/ops/entra-app-registration.md):
  * `GET /servicePrincipals/{id}?$select=appRoles` resolves app role ids to their `value` (Admin, Advisor, ...), then
  * `GET /servicePrincipals/{id}/appRoleAssignedTo` is read page by page (`@odata.nextLink`) to the end. A failed page
  * fails the whole call: a partial list must never be treated as complete, because missing assignments remove roles.

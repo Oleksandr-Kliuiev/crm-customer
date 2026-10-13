@@ -7,7 +7,7 @@ import { startStandaloneServer } from "@crm/web/testing";
 import { E2E_PERSONAS } from "./personas.ts";
 
 /**
- * E2E stack for apps/staff (playwright.config.ts → webServer): a migrated PostgreSQL 17 (Testcontainers), the mock
+ * E2E stack for apps/staff (playwright.config.ts → webServer): a migrated PostgreSQL 18 (Testcontainers), the mock
  * Entra ID provider with the E2E personas, and the built standalone server configured from `.env.example` plus these
  * two. Nothing touches a developer's `.env` or local database. Usage: `node apps/staff/e2e/support/serve.ts <port>
  * <mock-port>`; stops everything on SIGINT/SIGTERM.

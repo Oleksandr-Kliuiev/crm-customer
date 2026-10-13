@@ -1,8 +1,15 @@
-import { APP_NAMES, type AppName, ConfigError, type ConfigIssue, DATABASE_URL_VARIABLE, type Env } from "@crm/core/platform";
+import {
+  ADMIN_URL_VARIABLE,
+  APP_NAMES,
+  type AppName,
+  BOOTSTRAP_SECRET_VARIABLES,
+  ConfigError,
+  type ConfigIssue,
+  DATABASE_URL_VARIABLE,
+  type Env,
+  requireSecrets,
+} from "@crm/core/platform";
 import { GROUP_ROLE, isSafeRoleName } from "../roles.ts";
-
-/** Superuser connection used only by the local bootstrap (the postgres container's admin account). */
-export const ADMIN_URL_VARIABLE = "DATABASE_URL_ADMIN";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 const RESERVED_LOGINS = new Set(["postgres", ...Object.values(GROUP_ROLE)]);
@@ -59,15 +66,17 @@ function parseLocalUrl(variable: string, env: Env, issues: ConfigIssue[]): Parse
 }
 
 /**
- * Builds the local bootstrap plan from the environment. Pure: no I/O. Error messages name variables only,
- * never their values. Refuses to run outside APP_ENV=local.
+ * Builds the local bootstrap plan from the environment; the URLs may come from `<NAME>_FILE` (only file reads, no
+ * other I/O). Error messages name variables only, never their values. Refuses to run outside APP_ENV=local: the
+ * production-like stack gets its own bootstrap entry point (S1.3 step 4).
  */
-export function planLocalBootstrap(env: Env): BootstrapPlan {
+export function planLocalBootstrap(rawEnv: Env): BootstrapPlan {
   const issues: ConfigIssue[] = [];
-  if (env["APP_ENV"] !== "local") {
-    issues.push({ variable: "APP_ENV", message: "must be local: LOGIN roles in Azure are created by job-migrate (S1.3)" });
+  if (rawEnv["APP_ENV"] !== "local") {
+    issues.push({ variable: "APP_ENV", message: "must be local: this bootstrap is for pnpm db:migrate only" });
     throw new ConfigError("migrate", issues);
   }
+  const env = requireSecrets("migrate", rawEnv, BOOTSTRAP_SECRET_VARIABLES);
   const admin = parseLocalUrl(ADMIN_URL_VARIABLE, env, issues);
   const logins: LoginRoleSpec[] = [];
   const seen = new Set<string>();

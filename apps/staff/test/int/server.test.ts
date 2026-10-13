@@ -54,7 +54,8 @@ describe("staff pages", () => {
     expect(first.headers.get("x-frame-options")).toBe("DENY");
     expect(first.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     expect(first.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(first.headers.get("strict-transport-security")).toContain("max-age=");
+    // HSTS belongs to the TLS edge only (Caddy, D19).
+    expect(first.headers.has("strict-transport-security")).toBe(false);
     expect(cspNonce(second)).not.toBe(cspNonce(first));
   });
 

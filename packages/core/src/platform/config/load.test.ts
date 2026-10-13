@@ -1,19 +1,30 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import { ConfigError } from "../errors.ts";
 import { type Env, loadConfig } from "./load.ts";
+import { EXAMPLE_AUTH_SECRET } from "./schema.ts";
 
-const localBase: Env = {
-  APP_ENV: "local",
-  BLOB_ACCOUNT_URL: "http://127.0.0.1:10000/devstoreaccount1",
-};
+const localBase: Env = { APP_ENV: "local" };
 
-const azureBase: Env = {
+/** Outside local, secrets come only from files; tests point `_FILE` at real temporary files. */
+const secretDir = mkdtempSync(join(tmpdir(), "crm-config-"));
+afterAll(() => {
+  rmSync(secretDir, { recursive: true, force: true });
+});
+
+function secretFile(name: string, content: string): string {
+  const path = join(secretDir, name);
+  writeFileSync(path, content);
+  return path;
+}
+
+const prodBase: Env = {
   APP_ENV: "prod",
-  PGHOST: "crm-pg.postgres.database.azure.com",
-  PGDATABASE: "crm",
-  PGUSER: "id-staff",
-  AZURE_CLIENT_ID: "00000000-0000-0000-0000-00000000000a",
-  BLOB_ACCOUNT_URL: "https://crmstorage.blob.core.windows.net/",
+  DATABASE_URL_STAFF_FILE: secretFile("db-staff", "postgres://crm_staff:pw@postgres:5432/crm\n"),
+  DATABASE_URL_PUBLIC_FILE: secretFile("db-public", "postgres://crm_public:pw@postgres:5432/crm\n"),
+  DATABASE_URL_WORKER_FILE: secretFile("db-worker", "postgres://crm_worker:pw@postgres:5432/crm\n"),
 };
 
 const staffAuth: Env = {
@@ -22,6 +33,15 @@ const staffAuth: Env = {
   ENTRA_TENANT_ID: "00000000-0000-0000-0000-000000000001",
   ENTRA_CLIENT_ID: "00000000-0000-0000-0000-000000000002",
   ENTRA_CLIENT_SECRET: "placeholder-secret-value",
+};
+
+/** The same staff auth as files (secrets outside local). */
+const staffAuthFiles: Env = {
+  BETTER_AUTH_SECRET_FILE: secretFile("auth-secret", `${"x".repeat(32)}\n`),
+  BETTER_AUTH_URL: "https://crm.example.no",
+  ENTRA_TENANT_ID: "00000000-0000-0000-0000-000000000001",
+  ENTRA_CLIENT_ID: "00000000-0000-0000-0000-000000000002",
+  ENTRA_CLIENT_SECRET_FILE: secretFile("client-secret", "placeholder-secret-value"),
 };
 
 function issuesOf(fn: () => unknown): string[] {
@@ -44,37 +64,35 @@ describe("loadConfig", () => {
       app: "worker",
       appEnv: "local",
       logLevel: "info",
-      appInsightsConnectionString: null,
-      database: { kind: "url", poolMax: 4 },
-      blobAccountUrl: "http://127.0.0.1:10000/devstoreaccount1",
+      database: { url: "postgres://crm_worker:pw@localhost:5432/crm", poolMax: 4 },
     });
     expect(Object.isFrozen(config)).toBe(true);
   });
 
-  it("uses Entra token authentication in Azure", () => {
-    const config = loadConfig("staff", { ...azureBase, ...staffAuth });
-    expect(config.database).toEqual({
-      kind: "entra",
-      host: "crm-pg.postgres.database.azure.com",
-      database: "crm",
-      user: "id-staff",
-      managedIdentityClientId: "00000000-0000-0000-0000-00000000000a",
-      poolMax: 5,
-    });
-    expect(config.blobAccountUrl).toBe("https://crmstorage.blob.core.windows.net");
+  it("reads secrets from files outside local", () => {
+    const config = loadConfig("staff", { ...prodBase, ...staffAuthFiles });
+    expect(config.database).toEqual({ url: "postgres://crm_staff:pw@postgres:5432/crm", poolMax: 5 });
+    expect(config.auth).toMatchObject({ secret: "x".repeat(32), clientSecret: "placeholder-secret-value" });
     expect(config.auth?.tenantId).toBe("00000000-0000-0000-0000-000000000001");
   });
 
-  it("rejects password URLs outside local", () => {
-    const env = { ...azureBase, ...staffAuth, DATABASE_URL_STAFF: "postgres://u:p@h/db" };
-    expect(issuesOf(() => loadConfig("staff", env))).toContain("DATABASE_URL_STAFF");
+  it("rejects secrets given as values outside local, without echoing them", () => {
+    const env = { ...prodBase, ...staffAuthFiles, DATABASE_URL_STAFF_FILE: "", DATABASE_URL_STAFF: "postgres://u:p@h/db" };
+    expect(issuesOf(() => loadConfig("staff", env))).toEqual(["DATABASE_URL_STAFF"]);
+    expect(() => loadConfig("staff", env)).toThrow(/must be given as DATABASE_URL_STAFF_FILE/);
+    expect(() => loadConfig("staff", env)).not.toThrow(/u:p@h/);
   });
 
   it("does not read another app's database URL", () => {
     const env = { ...localBase, DATABASE_URL_STAFF: "postgres://u:p@h/db" };
-    expect(issuesOf(() => loadConfig("public", { ...env, PUBLIC_FRAME_ANCESTORS: "'self'" }))).toContain(
-      "PGHOST, PGDATABASE, PGUSER, AZURE_CLIENT_ID",
-    );
+    expect(issuesOf(() => loadConfig("public", { ...env, PUBLIC_FRAME_ANCESTORS: "'self'" }))).toEqual([
+      "DATABASE_URL_PUBLIC",
+    ]);
+  });
+
+  it("ignores other apps' secrets, even plaintext ones outside local", () => {
+    const env = { ...prodBase, DATABASE_URL_STAFF: "postgres://u:p@h/db", PUBLIC_FRAME_ANCESTORS: "'self'" };
+    expect(loadConfig("public", env).database.poolMax).toBe(3);
   });
 
   it("reports every invalid variable at once without echoing values", () => {
@@ -86,7 +104,7 @@ describe("loadConfig", () => {
       expect(error).toBeInstanceOf(ConfigError);
       const configError = error as ConfigError;
       expect(configError.issues.map((issue) => issue.variable)).toEqual(
-        expect.arrayContaining(["APP_ENV", "LOG_LEVEL", "DATABASE_URL_STAFF", "BLOB_ACCOUNT_URL"]),
+        expect.arrayContaining(["APP_ENV", "LOG_LEVEL", "DATABASE_URL_STAFF"]),
       );
       expect(configError.message).not.toContain(secretLike);
       expect(configError.message).not.toContain("staging");
@@ -101,14 +119,14 @@ describe("loadConfig", () => {
     ]);
   });
 
-  it("requires staff auth in test and prod, with https in prod", () => {
-    expect(issuesOf(() => loadConfig("staff", azureBase))).toHaveLength(1);
-    const httpAuth = { ...azureBase, ...staffAuth, BETTER_AUTH_URL: "http://crm.example.no" };
+  it.each(["test", "prod"])("requires staff auth with https when APP_ENV=%s", (appEnv) => {
+    expect(issuesOf(() => loadConfig("staff", { ...prodBase, APP_ENV: appEnv }))).toHaveLength(1);
+    const httpAuth = { ...prodBase, ...staffAuthFiles, APP_ENV: appEnv, BETTER_AUTH_URL: "http://crm.example.no" };
     expect(issuesOf(() => loadConfig("staff", httpAuth))).toEqual(["BETTER_AUTH_URL"]);
   });
 
   it("signs in through Entra ID unless a local mock authority is configured", () => {
-    expect(loadConfig("staff", { ...azureBase, ...staffAuth }).auth?.authority).toBe(
+    expect(loadConfig("staff", { ...prodBase, ...staffAuthFiles }).auth?.authority).toBe(
       "https://login.microsoftonline.com",
     );
     const local = { ...localBase, DATABASE_URL_STAFF: "postgres://u:p@localhost/crm", ...staffAuth };
@@ -116,13 +134,13 @@ describe("loadConfig", () => {
     expect(loadConfig("staff", mock).auth?.authority).toBe("http://localhost:3900");
   });
 
-  // Invariant 8: the test sign-in provider is off in prod (and in the Azure test environment).
+  // Invariant 8: the test sign-in provider is off in prod (and in the temporary staging environment).
   it.each(["test", "prod"])("rejects the mock sign-in provider and the example secret with APP_ENV=%s", (appEnv) => {
-    const env = { ...azureBase, ...staffAuth, APP_ENV: appEnv };
+    const env = { ...prodBase, ...staffAuthFiles, APP_ENV: appEnv };
     expect(issuesOf(() => loadConfig("staff", { ...env, ENTRA_AUTHORITY: "http://localhost:3900" }))).toEqual([
       "ENTRA_AUTHORITY",
     ]);
-    const exampleSecret = { ...env, BETTER_AUTH_SECRET: "local-only-better-auth-secret-not-for-azure-0000" };
+    const exampleSecret = { ...env, BETTER_AUTH_SECRET_FILE: secretFile("example-secret", EXAMPLE_AUTH_SECRET) };
     expect(issuesOf(() => loadConfig("staff", exampleSecret))).toEqual(["BETTER_AUTH_SECRET"]);
   });
 
@@ -130,11 +148,11 @@ describe("loadConfig", () => {
     const local = { ...localBase, DATABASE_URL_WORKER: "postgres://w:pw@localhost/crm" };
     expect(loadConfig("worker", local).graphAdapter).toBe("entra");
     expect(loadConfig("worker", { ...local, GRAPH_ADAPTER: "fake" }).graphAdapter).toBe("fake");
-    expect(issuesOf(() => loadConfig("worker", { ...azureBase, GRAPH_ADAPTER: "fake" }))).toEqual(["GRAPH_ADAPTER"]);
+    expect(issuesOf(() => loadConfig("worker", { ...prodBase, GRAPH_ADAPTER: "fake" }))).toEqual(["GRAPH_ADAPTER"]);
   });
 
   it("rejects a short auth secret", () => {
-    const env = { ...azureBase, ...staffAuth, BETTER_AUTH_SECRET: "short" };
+    const env = { ...prodBase, ...staffAuthFiles, BETTER_AUTH_SECRET_FILE: secretFile("short", "short") };
     expect(issuesOf(() => loadConfig("staff", env))).toEqual(["BETTER_AUTH_SECRET"]);
   });
 
@@ -142,11 +160,10 @@ describe("loadConfig", () => {
     const config = loadConfig("migrate", {
       APP_ENV: "local",
       LOG_LEVEL: "",
-      APPLICATIONINSIGHTS_CONNECTION_STRING: "",
       DATABASE_URL_MIGRATE: "postgres://migrate:pw@localhost/crm",
+      DATABASE_URL_MIGRATE_FILE: " ",
     });
-    expect(config).toMatchObject({ app: "migrate", logLevel: "info", appInsightsConnectionString: null });
-    expect(config).not.toHaveProperty("blobAccountUrl");
+    expect(config).toMatchObject({ app: "migrate", logLevel: "info" });
   });
 
   describe("public frame ancestors", () => {
@@ -176,7 +193,7 @@ describe("loadConfig", () => {
     });
 
     it("requires https outside local", () => {
-      const env = { ...azureBase, PUBLIC_FRAME_ANCESTORS: "http://www.example.no" };
+      const env = { ...prodBase, PUBLIC_FRAME_ANCESTORS: "http://www.example.no" };
       expect(issuesOf(() => loadConfig("public", env))).toEqual(["PUBLIC_FRAME_ANCESTORS"]);
     });
   });

@@ -12,7 +12,6 @@
     "@crm/core": "workspace:*",
     "@crm/db": "workspace:*",
     "@crm/integrations": "workspace:*",
-    "@crm/telemetry": "workspace:*",
     "drizzle-orm": "0.45.4",
     "graphile-worker": "0.18.0",
     "pg": "8.23.1"

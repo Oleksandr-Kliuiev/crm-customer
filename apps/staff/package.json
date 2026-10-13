@@ -13,7 +13,6 @@
   "dependencies": {
     "@crm/core": "workspace:*",
     "@crm/db": "workspace:*",
-    "@crm/telemetry": "workspace:*",
     "@crm/ui": "workspace:*",
     "@crm/web": "workspace:*",
     "lucide-react": "^1.50.0",

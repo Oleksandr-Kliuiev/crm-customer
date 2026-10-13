@@ -57,6 +57,13 @@
       "when": 1791908848152,
       "tag": "0007_identity_audit_column_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791919671745,
+      "tag": "0008_uuidv7_functions",
+      "breakpoints": true
     }
   ]
 }

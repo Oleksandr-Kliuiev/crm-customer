@@ -2,12 +2,14 @@ import { purgeAuditBefore } from "../audit/index.ts";
 import { identityPii, listDeactivatedUserIds } from "../identity/index.ts";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { DomainError, type Logger, serializeError, type SqlExecutor } from "../platform/index.ts";
+import { DomainError, type Logger, purgeFailedJobs, serializeError, type SqlExecutor } from "../platform/index.ts";
 import type { RetentionCategory } from "./categories.ts";
 
 export interface RetentionResult {
   readonly auditPurged: number | null;
   readonly usersAnonymized: number | null;
+  /** Permanently failed queue jobs older than FAILED_JOB_KEEP_DAYS (14 days), deleted; null if that step failed. */
+  readonly failedJobsPurged: number | null;
   /** Categories skipped because no rule exists yet (nothing is deleted without a rule). */
   readonly skipped: readonly RetentionCategory[];
 }
@@ -43,6 +45,7 @@ async function anonymizeDepartedStaff(db: NodePgDatabase, cutoff: Date, correlat
 /**
  * Applies the retention rules (daily job `privacy.retention`): purges audit_log older than `audit.log.keep_for`
  * and anonymizes staff deactivated longer than `staff.departed.keep_for`. A category without a rule is skipped.
+ * Permanently failed queue jobs are deleted after a fixed 14 days (an operational limit, not a client rule).
  * Categories run independently; if any fails, the others still run and the job fails afterwards (and retries).
  */
 export interface RetentionRun {
@@ -58,6 +61,7 @@ export async function applyRetention(db: NodePgDatabase, run: RetentionRun): Pro
   const failed: string[] = [];
   let auditPurged: number | null = null;
   let usersAnonymized: number | null = null;
+  let failedJobsPurged: number | null = null;
 
   try {
     const rule = await ruleFor(db, "audit.log", now);
@@ -75,8 +79,14 @@ export async function applyRetention(db: NodePgDatabase, run: RetentionRun): Pro
     logger.error("privacy.retention.failed", { category: "staff.departed", error: serializeError(error) });
     failed.push("staff.departed");
   }
+  try {
+    failedJobsPurged = await purgeFailedJobs(db);
+  } catch (error) {
+    logger.error("privacy.retention.failed", { category: "jobs.failed", error: serializeError(error) });
+    failed.push("jobs.failed");
+  }
   if (failed.length > 0) {
     throw new DomainError("precondition_failed", "retention failed", { details: { categories: failed.join(",") } });
   }
-  return { auditPurged, usersAnonymized, skipped };
+  return { auditPurged, usersAnonymized, failedJobsPurged, skipped };
 }

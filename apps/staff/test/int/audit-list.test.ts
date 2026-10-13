@@ -21,7 +21,7 @@ const ids: string[] = [];
 beforeAll(async () => {
   db = await startTestDatabase();
   staff = createDb(
-    { kind: "url", url: db.urls.staff, poolMax: 2 },
+    { url: db.urls.staff, poolMax: 2 },
     { applicationName: "crm-int-audit", logger: createLogger({ level: "silent", service: "staff" }) },
   );
   await withClient(db.urls.admin, async (client) => {

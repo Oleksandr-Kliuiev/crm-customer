@@ -10,13 +10,30 @@ export type AppEnv = (typeof APP_ENVS)[number];
 /** Connection pool sizes per app (S1-contracts §6). */
 export const POOL_MAX: Readonly<Record<AppName, number>> = { staff: 5, public: 3, worker: 4, migrate: 2 };
 
-/** Per-app connection string variable, used locally only (backlog item 4). */
+/** Per-app connection string (a secret: `<NAME>_FILE` outside APP_ENV=local; S1.3 §5). */
 export const DATABASE_URL_VARIABLE: Readonly<Record<AppName, string>> = {
   staff: "DATABASE_URL_STAFF",
   public: "DATABASE_URL_PUBLIC",
   worker: "DATABASE_URL_WORKER",
   migrate: "DATABASE_URL_MIGRATE",
 };
+
+/** Superuser connection for the role bootstrap only (loopback locally, Unix socket in the stack). */
+export const ADMIN_URL_VARIABLE = "DATABASE_URL_ADMIN";
+
+/**
+ * Secret variables per app (S1.3 §5): each one may be given as `<NAME>_FILE` (file content, trailing newline
+ * removed); outside APP_ENV=local only the file form is accepted (AGENTS invariant 4). An app resolves only its own.
+ */
+export const SECRET_VARIABLES: Readonly<Record<AppName, readonly string[]>> = {
+  staff: [DATABASE_URL_VARIABLE.staff, "BETTER_AUTH_SECRET", "ENTRA_CLIENT_SECRET"],
+  public: [DATABASE_URL_VARIABLE.public],
+  worker: [DATABASE_URL_VARIABLE.worker],
+  migrate: [DATABASE_URL_VARIABLE.migrate],
+};
+
+/** The role bootstrap creates every app's LOGIN role, so it reads all database URLs plus the superuser one. */
+export const BOOTSTRAP_SECRET_VARIABLES: readonly string[] = [...Object.values(DATABASE_URL_VARIABLE), ADMIN_URL_VARIABLE];
 
 /** Empty strings in env files mean "not set". */
 const optionalText = z.preprocess(
@@ -29,22 +46,13 @@ const httpUrl = (message: string) =>
 
 const postgresUrl = z.url({ protocol: /^postgres(ql)?$/, error: "must be a postgres:// URL" });
 
-/** Shared variables (S1-foundation §5). Values never appear in error messages. */
+/** Shared variables (S1.3 §5). Values never appear in error messages. */
 export const baseEnvSchema = z.object({
   APP_ENV: z.enum(APP_ENVS, { error: `must be one of: ${APP_ENVS.join(", ")}` }),
   LOG_LEVEL: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.enum(LOG_LEVELS, { error: `must be one of: ${LOG_LEVELS.join(", ")}` }).default("info"),
   ),
-  APPLICATIONINSIGHTS_CONNECTION_STRING: optionalText,
-  PGHOST: optionalText,
-  PGDATABASE: optionalText,
-  PGUSER: optionalText,
-  AZURE_CLIENT_ID: optionalText,
-});
-
-export const blobEnvSchema = z.object({
-  BLOB_ACCOUNT_URL: httpUrl("must be an http(s) URL of the Blob account"),
 });
 
 export const staffAuthEnvSchema = z.object({
@@ -67,7 +75,7 @@ export const ENTRA_AUTHORITY = "https://login.microsoftonline.com";
  * Placeholder secret committed in `.env.example` for the local mock sign-in. It signs only local cookies and is
  * rejected outside APP_ENV=local.
  */
-export const EXAMPLE_AUTH_SECRET = "local-only-better-auth-secret-not-for-azure-0000";
+export const EXAMPLE_AUTH_SECRET = "local-only-better-auth-secret-never-deploy-00000";
 
 export const GRAPH_ADAPTERS = ["entra", "fake"] as const;
 export type GraphAdapterKind = (typeof GRAPH_ADAPTERS)[number];

@@ -4,7 +4,6 @@ export {
   createPool,
   type Database,
   type DatabaseHandle,
-  type EntraTokenProvider,
   pingDatabase,
   type PoolOptions,
 } from "./client.ts";

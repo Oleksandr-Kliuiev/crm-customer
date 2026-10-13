@@ -16,7 +16,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|
 | `next.config.ts` | standalone, `outputFileTracingRoot` = корень монорепозитория, статические заголовки (`@crm/web/security`), загрузка корневого `.env` локально |
 | `src/proxy.ts` | next-intl, затем перенос `?theme` во внутренний сегмент `[theme]` (`src/theme-segment.ts`), CSP с nonce на каждый запрос (`@crm/web/proxy`) |
-| `src/instrumentation.ts` → `src/instrumentation-node.ts` | только Node.js (guard `process.env.NEXT_RUNTIME` в точечной форме): проверка конфигурации при старте (выход при ошибке), телеметрия при `APPLICATIONINSIGHTS_CONNECTION_STRING` |
+| `src/instrumentation.ts` → `src/instrumentation-node.ts` | только Node.js (guard `process.env.NEXT_RUNTIME` в точечной форме): проверка конфигурации при старте (выход при ошибке); экспортёра телеметрии нет (D26) |
 | `src/i18n/` | маршрутизация (`locales: ['nb', 'en-GB']`, `/nb/…` и `/en/…`, `localeCookie: false`), загрузка сообщений (`en-GB` → `en.json`), именованные форматы, `Europe/Oslo` |
 | `src/app/[locale]/[theme]/` | корневой layout (`<html lang data-theme>` из root params, `color-scheme`), страницы |
 | `src/app/global-not-found.tsx` | локализованная 404 для несопоставленных URL, рендер на сервере (`experimental.globalNotFound`); тема — из заголовка `x-crm-theme`, который ставит proxy |

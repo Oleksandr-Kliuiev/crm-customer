@@ -6,7 +6,7 @@ import { startTestDatabase, type TestDatabase } from "@crm/db/testing";
 import { callbackUrl, type MockOidc, startMockOidc } from "@crm/oidc-mock";
 
 /**
- * Integration harness for sign-in: a migrated PostgreSQL 17 (Testcontainers), the mock Entra ID provider and the
+ * Integration harness for sign-in: a migrated PostgreSQL 18 (Testcontainers), the mock Entra ID provider and the
  * identity module's Better Auth instance over the staff pool (role app_staff). Requests go straight to the auth
  * handler as `Request` objects; a tiny cookie jar plays the browser.
  */
@@ -29,7 +29,7 @@ export async function startAuthHarness(): Promise<AuthHarness> {
     startMockOidc({ clientSecret: CLIENT_SECRET, redirectUris: [callbackUrl(BASE_URL)] }),
   ]);
   const logger = createLogger({ level: "silent", service: "staff" });
-  const staff = createDb({ kind: "url", url: db.urls.staff, poolMax: 5 }, { applicationName: "crm-int-staff", logger });
+  const staff = createDb({ url: db.urls.staff, poolMax: 5 }, { applicationName: "crm-int-staff", logger });
   const settings: IdentityAuthSettings = {
     db: staff.db,
     logger,

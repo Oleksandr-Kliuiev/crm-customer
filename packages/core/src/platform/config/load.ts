@@ -6,7 +6,6 @@ import {
   type AppEnv,
   type AppName,
   baseEnvSchema,
-  blobEnvSchema,
   DATABASE_URL_VARIABLE,
   ENTRA_AUTHORITY,
   EXAMPLE_AUTH_SECRET,
@@ -14,35 +13,26 @@ import {
   POOL_MAX,
   postgresUrl,
   publicEnvSchema,
+  SECRET_VARIABLES,
   staffAuthEnvSchema,
   workerEnvSchema,
 } from "./schema.ts";
+import { type Env, resolveSecrets, withoutFailedSecrets } from "./secrets.ts";
 
-export type Env = Readonly<Record<string, string | undefined>>;
+export type { Env } from "./secrets.ts";
 
-/** Local password connection (APP_ENV=local only). */
-export interface DatabaseUrlConfig {
-  readonly kind: "url";
+/**
+ * The app's own connection (S1.3 §5: one form for every environment). The URL carries the LOGIN role's password,
+ * so outside APP_ENV=local it comes only from `DATABASE_URL_<APP>_FILE`.
+ */
+export interface DatabaseConfig {
   readonly url: string;
   readonly poolMax: number;
 }
 
-/** Azure: password is an Entra token obtained through the user-assigned managed identity. */
-export interface DatabaseEntraConfig {
-  readonly kind: "entra";
-  readonly host: string;
-  readonly database: string;
-  readonly user: string;
-  readonly managedIdentityClientId: string;
-  readonly poolMax: number;
-}
-
-export type DatabaseConfig = DatabaseUrlConfig | DatabaseEntraConfig;
-
 interface BaseConfig {
   readonly appEnv: AppEnv;
   readonly logLevel: LogLevel;
-  readonly appInsightsConnectionString: string | null;
   readonly database: DatabaseConfig;
 }
 
@@ -58,20 +48,17 @@ export interface StaffAuthConfig {
 
 export interface StaffConfig extends BaseConfig {
   readonly app: "staff";
-  readonly blobAccountUrl: string;
   /** Null only locally before Entra is configured; required in test and prod. */
   readonly auth: StaffAuthConfig | null;
 }
 
 export interface PublicConfig extends BaseConfig {
   readonly app: "public";
-  readonly blobAccountUrl: string;
   readonly frameAncestors: readonly string[];
 }
 
 export interface WorkerConfig extends BaseConfig {
   readonly app: "worker";
-  readonly blobAccountUrl: string;
   /** Graph adapter for `roles.sync`: the real one (S1.3) or the fixture directory (local only). */
   readonly graphAdapter: GraphAdapterKind;
 }
@@ -96,38 +83,19 @@ function parseInto<T>(schema: z.ZodType<T>, env: Env, issues: ConfigIssue[]): T 
   return undefined;
 }
 
-function resolveDatabase(app: AppName, appEnv: AppEnv, env: Env, issues: ConfigIssue[]): DatabaseConfig | undefined {
+function resolveDatabase(app: AppName, env: Env, issues: ConfigIssue[]): DatabaseConfig | undefined {
   const variable = DATABASE_URL_VARIABLE[app];
   const rawUrl = env[variable]?.trim() ?? "";
-  if (rawUrl !== "") {
-    if (appEnv !== "local") {
-      issues.push({ variable, message: "is only allowed with APP_ENV=local (Azure uses Entra tokens)" });
-      return undefined;
-    }
-    const url = postgresUrl.safeParse(rawUrl);
-    if (!url.success) {
-      issues.push({ variable, message: "must be a postgres:// URL" });
-      return undefined;
-    }
-    return { kind: "url", url: url.data, poolMax: POOL_MAX[app] };
-  }
-
-  const entraVariables = ["PGHOST", "PGDATABASE", "PGUSER", "AZURE_CLIENT_ID"] as const;
-  const missing = entraVariables.filter((name) => (env[name]?.trim() ?? "") === "");
-  if (missing.length > 0) {
-    const hint = appEnv === "local" ? `set ${variable}, or ` : "";
-    issues.push({ variable: missing.join(", "), message: `${hint}is required for the database connection` });
+  if (rawUrl === "") {
+    issues.push({ variable, message: `is required (or ${variable}_FILE)` });
     return undefined;
   }
-  const [host, database, user, clientId] = entraVariables.map((name) => env[name]?.trim() ?? "");
-  return {
-    kind: "entra",
-    host: host ?? "",
-    database: database ?? "",
-    user: user ?? "",
-    managedIdentityClientId: clientId ?? "",
-    poolMax: POOL_MAX[app],
-  };
+  const url = postgresUrl.safeParse(rawUrl);
+  if (!url.success) {
+    issues.push({ variable, message: "must be a postgres:// URL" });
+    return undefined;
+  }
+  return { url: url.data, poolMax: POOL_MAX[app] };
 }
 
 function resolveStaffAuth(appEnv: AppEnv, env: Env, issues: ConfigIssue[]): StaffAuthConfig | null | undefined {
@@ -150,8 +118,8 @@ function resolveStaffAuth(appEnv: AppEnv, env: Env, issues: ConfigIssue[]): Staf
     issues.push({ variable: missing.join(", "), message: scope });
     return undefined;
   }
-  if (appEnv === "prod" && values.BETTER_AUTH_URL?.startsWith("https://") !== true) {
-    issues.push({ variable: "BETTER_AUTH_URL", message: "must use https in prod" });
+  if (appEnv !== "local" && values.BETTER_AUTH_URL?.startsWith("https://") !== true) {
+    issues.push({ variable: "BETTER_AUTH_URL", message: "must use https outside APP_ENV=local" });
     return undefined;
   }
   const authority = parsed.ENTRA_AUTHORITY ?? ENTRA_AUTHORITY;
@@ -175,15 +143,19 @@ function resolveStaffAuth(appEnv: AppEnv, env: Env, issues: ConfigIssue[]): Staf
 }
 
 /**
- * Reads and validates the environment for one app. Throws ConfigError listing every problem at once,
- * so the process fails fast at startup instead of on first use.
+ * Reads and validates the environment for one app. Secrets may come from `<NAME>_FILE` (outside APP_ENV=local only
+ * from there). Throws ConfigError listing every problem at once, so the process fails fast at startup instead of
+ * on first use. Messages name variables only, never values, file contents or paths.
  */
-export function loadConfig<A extends AppName>(app: A, env: Env = process.env): ConfigByApp[A] {
-  const issues: ConfigIssue[] = [];
-  const base = parseInto(baseEnvSchema, env, issues);
+export function loadConfig<A extends AppName>(app: A, rawEnv: Env = process.env): ConfigByApp[A] {
+  const secretIssues: ConfigIssue[] = [];
+  const base = parseInto(baseEnvSchema, rawEnv, secretIssues);
   const appEnv = base?.APP_ENV ?? "prod";
-  const database = resolveDatabase(app, appEnv, env, issues);
-  const blob = app === "migrate" ? undefined : parseInto(blobEnvSchema, env, issues);
+  const secrets = resolveSecrets(rawEnv, SECRET_VARIABLES[app], appEnv, secretIssues);
+  const env = secrets.env;
+
+  const issues: ConfigIssue[] = [];
+  const database = resolveDatabase(app, env, issues);
   const auth = app === "staff" ? resolveStaffAuth(appEnv, env, issues) : null;
   let graphAdapter: GraphAdapterKind = "entra";
   if (app === "worker") {
@@ -203,19 +175,18 @@ export function loadConfig<A extends AppName>(app: A, env: Env = process.env): C
     }
   }
 
-  if (issues.length > 0 || base === undefined || database === undefined) throw new ConfigError(app, issues);
+  const allIssues = [...secretIssues, ...withoutFailedSecrets(issues, secrets.failed)];
+  if (allIssues.length > 0 || base === undefined || database === undefined) throw new ConfigError(app, allIssues);
 
   const common: BaseConfig = {
     appEnv: base.APP_ENV,
     logLevel: base.LOG_LEVEL,
-    appInsightsConnectionString: base.APPLICATIONINSIGHTS_CONNECTION_STRING ?? null,
     database: Object.freeze(database),
   };
-  const blobAccountUrl = blob?.BLOB_ACCOUNT_URL ?? "";
   const byApp: { [K in AppName]: () => ConfigByApp[K] } = {
-    staff: () => ({ ...common, app: "staff", blobAccountUrl, auth: auth ?? null }),
-    public: () => ({ ...common, app: "public", blobAccountUrl, frameAncestors }),
-    worker: () => ({ ...common, app: "worker", blobAccountUrl, graphAdapter }),
+    staff: () => ({ ...common, app: "staff", auth: auth ?? null }),
+    public: () => ({ ...common, app: "public", frameAncestors }),
+    worker: () => ({ ...common, app: "worker", graphAdapter }),
     migrate: () => ({ ...common, app: "migrate" }),
   };
   // TypeScript cannot narrow a mapped lookup by a generic key; the map above is exhaustive per app.

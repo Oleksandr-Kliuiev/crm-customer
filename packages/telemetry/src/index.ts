@@ -1,3 +1,3 @@
-// OpenTelemetry → Application Insights for staff, public and worker. Import lazily: it loads the full SDK.
+// OpenTelemetry helpers. No exporter is wired yet: traces are off until OTLP export is needed (D26, S1.3 §4).
+// Whatever exporter comes later must run spans through RedactingSpanProcessor first (AGENTS invariant 5).
 export { RedactingSpanProcessor, redactInPlace } from "./redacting-span-processor.ts";
-export { startTelemetry, type StopTelemetry, type TelemetryOptions } from "./start.ts";

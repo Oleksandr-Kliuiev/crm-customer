@@ -19,8 +19,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: monorepoRoot },
   poweredByHeader: false,
   reactStrictMode: true,
-  transpilePackages: ["@crm/core", "@crm/db", "@crm/telemetry", "@crm/ui", "@crm/web"],
-  serverExternalPackages: ["@azure/monitor-opentelemetry", "pg"],
+  transpilePackages: ["@crm/core", "@crm/db", "@crm/ui", "@crm/web"],
+  serverExternalPackages: ["pg"],
   headers() {
     return Promise.resolve([
       { source: "/:path*", headers: staticSecurityHeaders("staff") },

@@ -11,6 +11,8 @@ describe(".env.example", () => {
   const env = parseEnv(readFileSync(envExample, "utf8"));
 
   it.each(APP_NAMES)("is a valid local configuration for %s", (app) => {
-    expect(loadConfig(app, env)).toMatchObject({ app, appEnv: "local", database: { kind: "url" } });
+    const config = loadConfig(app, env);
+    expect(config).toMatchObject({ app, appEnv: "local" });
+    expect(config.database.url).toMatch(/^postgres:\/\/crm_/);
   });
 });

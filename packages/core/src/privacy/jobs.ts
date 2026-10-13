@@ -13,6 +13,7 @@ export const jobs: JobMap = {
       context.logger.info("privacy.retention.done", {
         auditPurged: result.auditPurged,
         usersAnonymized: result.usersAnonymized,
+        failedJobsPurged: result.failedJobsPurged,
         skipped: result.skipped.join(","),
       });
     },

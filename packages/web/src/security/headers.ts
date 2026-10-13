@@ -23,11 +23,11 @@ export const PERMISSIONS_POLICY = [
 
 /**
  * Static headers for every response (next.config `headers()`). The page CSP carries a nonce and is set
- * per request by the proxy; this list never contains it.
+ * per request by the proxy; this list never contains it. No HSTS: its only owner is the TLS edge (Caddy in prod, D19),
+ * so the apps never pin HTTPS on hosts like localhost.
  */
 export function staticSecurityHeaders(app: WebApp): HeaderEntry[] {
   const headers: HeaderEntry[] = [
-    { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "Permissions-Policy", value: PERMISSIONS_POLICY },

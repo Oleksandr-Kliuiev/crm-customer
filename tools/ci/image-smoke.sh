@@ -3,7 +3,8 @@
 #   tools/ci/image-smoke.sh <staff|public|worker> [image]
 # Proves the image runs its real entrypoint as a non-root user:
 # - staff/public: the server starts from .env.example values and /api/healthz answers 200;
-# - worker: migrations run from the same image against PostgreSQL 17, then the worker starts and stays up.
+# - worker: migrations run from the same image against the docker-compose.yml PostgreSQL (image and initdb arguments
+#   taken from there, then checked: major 18, ICU nb-NO), then the worker starts and stays up.
 set -euo pipefail
 
 APP="${1:?usage: image-smoke.sh <staff|public|worker> [image]}"
@@ -13,6 +14,7 @@ WORK="$(mktemp -d)"
 NAME="crm-smoke-${APP}-$$"
 PG="${NAME}-pg"
 PG_IMAGE="$(sed -n 's/^ *image: *\(postgres:.*\)$/\1/p' "${ROOT}/docker-compose.yml" | head -n 1)"
+PG_INITDB_ARGS="$(sed -n 's/^ *POSTGRES_INITDB_ARGS: *//p' "${ROOT}/docker-compose.yml" | head -n 1)"
 
 cleanup() {
   docker rm -f "${NAME}" "${PG}" >/dev/null 2>&1 || true
@@ -61,13 +63,17 @@ fi
 
 [[ "${APP}" == "worker" ]] || fail "unknown app"
 docker run -d --name "${PG}" -e POSTGRES_DB=crm -e POSTGRES_USER=postgres \
-  -e "POSTGRES_PASSWORD=${password}" -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 "${PG_IMAGE}" >/dev/null
+  -e "POSTGRES_PASSWORD=${password}" -e "POSTGRES_INITDB_ARGS=${PG_INITDB_ARGS}" "${PG_IMAGE}" >/dev/null
 for _ in $(seq 1 60); do
   docker exec "${PG}" pg_isready -U postgres -d crm -h 127.0.0.1 >/dev/null 2>&1 && break
   sleep 1
 done
 docker run --rm --network "container:${PG}" --env-file "${WORK}/env" "${IMAGE}" node packages/db/src/migrate/cli.ts \
   || fail "migrations failed"
+cluster="$(docker exec "${PG}" psql -U postgres -d crm -Atc \
+  "select current_setting('server_version_num')::int / 10000, datlocprovider, datlocale, pg_encoding_to_char(encoding)
+   from pg_database where datname = 'crm'")"
+[[ "${cluster}" == "18|i|nb-NO|UTF8" ]] || fail "unexpected cluster settings '${cluster}' (want 18|i|nb-NO|UTF8)"
 docker run -d --name "${NAME}" --network "container:${PG}" --env-file "${WORK}/env" "${IMAGE}" >/dev/null
 for _ in $(seq 1 30); do
   if docker logs "${NAME}" 2>&1 | grep -q '"event":"worker.started"'; then

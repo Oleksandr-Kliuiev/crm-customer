@@ -3,7 +3,7 @@ import type { Instrumentation } from "next";
 // `process.env.NEXT_RUNTIME` must stay in dot form: Next.js replaces it at build time and drops the Node.js-only
 // branch from the Edge bundle.
 
-/** Runs once per server start: validates configuration (fail fast) and starts telemetry when configured. */
+/** Runs once per server start: validates configuration (fail fast). */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { registerNode } = await import("./instrumentation-node.ts");

@@ -1,17 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { APP_NAMES, type AppName, createLogger, DATABASE_URL_VARIABLE, type Env } from "@crm/core/platform";
+import { ADMIN_URL_VARIABLE, APP_NAMES, type AppName, createLogger, DATABASE_URL_VARIABLE, type Env } from "@crm/core/platform";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import pg from "pg";
-import { ADMIN_URL_VARIABLE } from "../bootstrap/plan.ts";
 import { runMigrate } from "../migrate/run.ts";
 import { exampleEnv } from "./env.ts";
-
-/**
- * Same image as docker-compose.yml, so tests run against the local major and minor. Pinned by digest (like the
- * Dockerfiles and compose): a re-pushed tag cannot change what CI tests with. Bump tag and digest together.
- */
-export const POSTGRES_IMAGE =
-  "postgres:17.11-alpine3.24@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24";
+import { POSTGRES_IMAGE, POSTGRES_INITDB_ARGS } from "./image.ts";
 const DATABASE = "crm";
 
 /** LOGIN role per app, as in `.env.example`; passwords are random per container. */
@@ -43,7 +36,7 @@ function url(user: string, password: string, host: string, port: number): string
 }
 
 /**
- * Starts a throwaway PostgreSQL 17 container and migrates it exactly like `pnpm db:migrate` does locally.
+ * Starts a throwaway PostgreSQL container (the docker-compose.yml image) and migrates it exactly like `pnpm db:migrate` does locally.
  * The bootstrap accepts loopback hosts only, so a remote Docker host is not supported.
  */
 export async function startTestDatabase(options: { readonly migrate?: boolean } = {}): Promise<TestDatabase> {
@@ -52,7 +45,7 @@ export async function startTestDatabase(options: { readonly migrate?: boolean } 
     .withDatabase(DATABASE)
     .withUsername("postgres")
     .withPassword(adminPassword)
-    .withEnvironment({ POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256" })
+    .withEnvironment({ POSTGRES_INITDB_ARGS })
     .start();
   const reportedHost = container.getHost();
   const host = reportedHost === "localhost" ? "127.0.0.1" : reportedHost;

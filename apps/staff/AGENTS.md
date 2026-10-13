@@ -16,7 +16,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|
 | `next.config.ts` | standalone, `outputFileTracingRoot` = корень монорепозитория, статические заголовки (`@crm/web/security`), загрузка корневого `.env` локально |
 | `src/proxy.ts` | CSP с nonce на каждый запрос (`@crm/web/proxy`); маршрутизации по языку нет |
-| `src/instrumentation.ts` → `src/instrumentation-node.ts` | только Node.js (guard `process.env.NEXT_RUNTIME` в точечной форме): проверка конфигурации при старте (выход при ошибке), телеметрия при `APPLICATIONINSIGHTS_CONNECTION_STRING` |
+| `src/instrumentation.ts` → `src/instrumentation-node.ts` | только Node.js (guard `process.env.NEXT_RUNTIME` в точечной форме): проверка конфигурации при старте (выход при ошибке); экспортёра телеметрии нет (D26) |
 | `src/i18n/` | язык запроса (`locale.ts`: cookie `crm_locale` → Accept-Language → nb), `request.ts` (`en` → `en-GB`, `Europe/Oslo`, именованные форматы `@crm/ui/formats`) |
 | `src/app/layout.tsx`, `page.tsx`, `not-found.tsx` | корневой layout: `<html lang data-theme data-density>` и `color-scheme` с сервера из cookie; страницы; 404 рендерится сервером внутри layout |
 | `src/components/` | `StaffShell` (каркас без боковой панели: вход, «нет доступа», 404, жюри), `shell/` — `WorkspaceShell` (боковая панель, «Meny» < 768 px, заглушка поиска, меню языка/темы/пользователя), `nav-items.ts` (пункты design-system §3.2, «Kommer» для непостроенных), `user-menu.tsx` (выход); переключатель языка, 404 |

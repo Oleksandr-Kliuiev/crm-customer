@@ -62,6 +62,8 @@ describe("public pages", () => {
     expect(response.headers.get("x-frame-options")).toBeNull();
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    // HSTS belongs to the TLS edge only (Caddy, D19).
+    expect(response.headers.has("strict-transport-security")).toBe(false);
   });
 
   it("chooses the language by URL: /nb and /en (en-GB); a bare / goes by Accept-Language, without cookies", async () => {

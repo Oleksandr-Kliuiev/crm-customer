@@ -14,6 +14,23 @@ afterAll(async () => {
   await db.stop();
 });
 
+describe("cluster", () => {
+  it("is PostgreSQL 18 with UTF-8 and the ICU nb-NO collation (POSTGRES_INITDB_ARGS)", async () => {
+    const rows = await withClient(db.urls.admin, async (admin) => {
+      const result = await admin.query<Record<string, string>>(
+        `select current_setting('server_version_num')::int / 10000 as major, datlocprovider as provider,
+           datlocale as locale, pg_encoding_to_char(encoding) as encoding, current_setting('password_encryption') as pw,
+           (select string_agg(x, '' order by x) from unnest(array['å', 'z', 'ø', 'æ', 'a']) x) as sorted
+         from pg_database where datname = current_database()`,
+      );
+      return result.rows;
+    });
+    expect(rows).toEqual([
+      { major: 18, provider: "i", locale: "nb-NO", encoding: "UTF8", pw: "scram-sha-256", sorted: "azæøå" },
+    ]);
+  });
+});
+
 const APP_GROUPS = ["app_public", "app_staff", "app_worker"];
 
 /** Everything the bootstrap and migrations manage, as sorted text rows. */
