@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { ConfigError } from "../errors.ts";
 import { type Env, loadConfig } from "./load.ts";
-import { EXAMPLE_AUTH_SECRET } from "./schema.ts";
+import { EXAMPLE_AUTH_SECRET, KNOWN_PLACEHOLDER_AUTH_SECRETS } from "./schema.ts";
 
 const localBase: Env = { APP_ENV: "local" };
 
@@ -142,6 +142,16 @@ describe("loadConfig", () => {
     ]);
     const exampleSecret = { ...env, BETTER_AUTH_SECRET_FILE: secretFile("example-secret", EXAMPLE_AUTH_SECRET) };
     expect(issuesOf(() => loadConfig("staff", exampleSecret))).toEqual(["BETTER_AUTH_SECRET"]);
+  });
+
+  it.each(KNOWN_PLACEHOLDER_AUTH_SECRETS)("rejects the committed placeholder secret %s outside local", (placeholder) => {
+    const env = { ...prodBase, ...staffAuthFiles, BETTER_AUTH_SECRET_FILE: secretFile("placeholder", placeholder) };
+    expect(issuesOf(() => loadConfig("staff", env))).toEqual(["BETTER_AUTH_SECRET"]);
+  });
+
+  it("keeps the superseded placeholder on the rejection list", () => {
+    expect(KNOWN_PLACEHOLDER_AUTH_SECRETS).toContain(EXAMPLE_AUTH_SECRET);
+    expect(KNOWN_PLACEHOLDER_AUTH_SECRETS).toContain("local-only-better-auth-secret-not-for-azure-0000");
   });
 
   it("uses the fake Graph adapter only locally", () => {

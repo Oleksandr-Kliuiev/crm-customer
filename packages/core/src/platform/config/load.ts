@@ -8,8 +8,8 @@ import {
   baseEnvSchema,
   DATABASE_URL_VARIABLE,
   ENTRA_AUTHORITY,
-  EXAMPLE_AUTH_SECRET,
   type GraphAdapterKind,
+  KNOWN_PLACEHOLDER_AUTH_SECRETS,
   POOL_MAX,
   postgresUrl,
   publicEnvSchema,
@@ -128,8 +128,8 @@ function resolveStaffAuth(appEnv: AppEnv, env: Env, issues: ConfigIssue[]): Staf
     issues.push({ variable: "ENTRA_AUTHORITY", message: `must be unset or ${ENTRA_AUTHORITY} outside APP_ENV=local` });
     return undefined;
   }
-  if (appEnv !== "local" && values.BETTER_AUTH_SECRET === EXAMPLE_AUTH_SECRET) {
-    issues.push({ variable: "BETTER_AUTH_SECRET", message: "must not be the .env.example placeholder" });
+  if (appEnv !== "local" && KNOWN_PLACEHOLDER_AUTH_SECRETS.includes(values.BETTER_AUTH_SECRET ?? "")) {
+    issues.push({ variable: "BETTER_AUTH_SECRET", message: "must not be a .env.example placeholder" });
     return undefined;
   }
   return {
