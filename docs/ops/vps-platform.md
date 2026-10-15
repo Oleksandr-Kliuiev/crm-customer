@@ -174,10 +174,10 @@ docker compose -p crm-local -f infra/compose.yaml -f infra/compose.local.yaml up
 - Отдельный малый VPS у другого EU-провайдера: Uptime Kuma 2.x — HTTPS `healthz`/`readyz` обоих приложений раз в минуту,
   срок TLS-сертификатов (Let's Encrypt с 2025-06-04 не присылает писем об истечении —
   [объявление](https://letsencrypt.org/2025/01/22/ending-expiration-emails/)), DNS-записи, TCP-проверки в режиме
-  «upside down» для 22, 5432, 3310 по IPv4 и IPv6 (открытый порт — алерт); GlitchTip — события ошибок из Sentry SDK
-  (PII вырезается в `beforeSend` и `beforeBreadcrumb`). Сам монитор-VPS шлёт сигнал в свою проверку Healthchecks.
+  «upside down» для 22, 5432, 3310 по IPv4 и IPv6 (открытый порт — алерт). Внешнего сервиса ошибок пока нет (бэклог 43).
+  Сам монитор-VPS шлёт сигнал в свою проверку Healthchecks.
 - Healthchecks.io — сигналы таймеров (§5), freshclam, скрипта проверок и монитор-VPS.
-- Алерты — e-mail администраторам из Uptime Kuma, GlitchTip и Healthchecks; SMTP для монитор-VPS — отдельный ключ
+- Алерты — e-mail администраторам из Uptime Kuma и Healthchecks; SMTP для монитор-VPS — отдельный ключ
   Brevo (бэклог 43).
 - Скрипт проверок `infra/scripts/checks.sh` (таймер, 5 мин), при нарушении — `/fail` в Healthchecks:
 
@@ -204,9 +204,8 @@ docker compose -p crm-local -f infra/compose.yaml -f infra/compose.local.yaml up
   ([log](https://caddyserver.com/docs/caddyfile/directives/log)). Код OIDC (`code`, `state`) — в query, тоже вырезается.
 - PostgreSQL: `log_error_verbosity=terse` (без DETAIL с значениями, например «Key (email)=(…)»),
   `log_parameter_max_length_on_error=0`, `log_statement=none`.
-- Приложения: логгер пишет только идентификаторы; Sentry — `sendDefaultPii: false`, `beforeBreadcrumb`, без локальных
-  переменных и тел запросов; ошибки задач worker — без PII, окончательно упавшие задачи удаляются через 14 дней.
-- Проверка: E2E с уникальным маркером PII и токена → маркера нет в journald и GlitchTip (S1.3 локально, S1.4 на сервере).
+- Приложения: логгер пишет только идентификаторы, без тел запросов; ошибки задач worker — без PII, окончательно упавшие задачи удаляются через 14 дней.
+- Проверка: E2E с уникальным маркером PII и токена → маркера нет в journald (S1.3 локально, S1.4 на сервере).
 
 ## 8. Регулярные работы
 
