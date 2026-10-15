@@ -4,11 +4,13 @@ import { createDb, ME } from "../data/seed";
 import type { Activity, Db, RoleKey, Task } from "../data/types";
 import type { Lang } from "./format";
 
-export type Page = "today" | "orgs" | "org" | "people" | "apps" | "events" | "event" | "forms" | "email" | "meetings" | "tasks" | "jury";
+export type Page = "today" | "notifications" | "orgs" | "org" | "people" | "apps" | "events" | "event" | "forms" | "email" | "meetings" | "tasks" | "settings" | "jury";
 
 export interface Route {
   page: Page;
   id?: string;
+  /** A sub-view of the page, e.g. the event's check-in or the email composer. */
+  tab?: string;
 }
 
 export interface Toast {
@@ -22,6 +24,7 @@ export interface Toast {
 
 export type Sheet =
   | { kind: "app"; id: string }
+  | { kind: "org"; id: string }
   | { kind: "email"; orgId: string; personId?: string; templateId?: string }
   | { kind: "sign"; orgId: string }
   | { kind: "neworg" }
@@ -41,6 +44,14 @@ export interface State {
   sheet: Sheet;
   /** The concept page's guided tour is driving the embedded demo (AI uses prepared answers, no live calls). */
   tour: boolean;
+  /** Table density (design-system §8): 40 px or 32 px rows. */
+  density: "comfortable" | "compact";
+  /** Ids of the list the current record was opened from, for «Forrige / Neste» on the record page. */
+  listNav: string[];
+  /** Recently opened records for the palette's empty state, newest first. */
+  recent: { page: "org" | "event"; id: string }[];
+  /** The keyboard shortcut sheet («?»). */
+  help: boolean;
 }
 
 const initialView = (): State["view"] => (location.hash.startsWith("#demo") ? "demo" : "concept");
@@ -58,6 +69,10 @@ let state: State = {
   flash: {},
   sheet: null,
   tour: false,
+  density: "comfortable",
+  listNav: [],
+  recent: [{ page: "org", id: "o7" }, { page: "event", id: "e1" }, { page: "org", id: "o1" }],
+  help: false,
 };
 
 const listeners = new Set<() => void>();
@@ -111,7 +126,16 @@ export function showConcept(anchor?: string): void {
 }
 
 export function go(route: Route): void {
-  setState((s) => ({ ...s, route, sheet: null, palette: false }));
+  setState((s) => ({
+    ...s,
+    route,
+    sheet: null,
+    palette: false,
+    recent:
+      route.id && (route.page === "org" || route.page === "event")
+        ? [{ page: route.page, id: route.id }, ...s.recent.filter((r) => r.id !== route.id)].slice(0, 8)
+        : s.recent,
+  }));
   document.getElementById("demo-main")?.scrollTo({ top: 0 });
   if (state.view === "demo") window.scrollTo({ top: 0 });
 }
@@ -140,6 +164,18 @@ export function setLang(lang: Lang): void {
 
 export function setPalette(open: boolean): void {
   setState((s) => ({ ...s, palette: open }));
+}
+
+export function setHelp(help: boolean): void {
+  setState((s) => ({ ...s, help, palette: false }));
+}
+
+export function setDensity(density: State["density"]): void {
+  setState((s) => ({ ...s, density }));
+}
+
+export function setListNav(ids: string[]): void {
+  setState((s) => ({ ...s, listNav: ids }));
 }
 
 export function setLive(live: boolean): void {

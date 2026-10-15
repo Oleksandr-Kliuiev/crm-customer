@@ -1,27 +1,14 @@
-// "Se det i aksjon": the real demo, embedded in a scaled frame and driven by a cursor through one working day.
-// Desktop only (the embedded app needs a desktop-sized frame); phones get the scene-by-scene day story instead.
-import { AnimatePresence, animate, motion, useInView, useMotionValue, useReducedMotion } from "motion/react";
+// The product in the proposal: the real demo in a scaled frame. At rest it is a still view of «I dag»; «Se en
+// omvisning» lets a cursor play one working day (about a minute), and the viewer can stop or open the demo any time.
+import { AnimatePresence, animate, motion, useInView, useMotionValue } from "motion/react";
 import { ArrowRight, Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DemoApp } from "../app/DemoApp";
 import { resetDemo, setTour, showDemo } from "../lib/store";
-import { DayStoryPlayer } from "./DayStory";
 import { CHAPTERS, type TourApi } from "./tour-script";
 
 const FRAME_W = 1280;
 const FRAME_H = 800;
-
-function useDesktop(): boolean {
-  const query = "(min-width: 1024px)";
-  const [ok, setOk] = useState(() => matchMedia(query).matches);
-  useEffect(() => {
-    const mq = matchMedia(query);
-    const on = () => setOk(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return ok;
-}
 
 // A hidden tab throttles animation frames, so the tour waits for the viewer to come back.
 function usePageVisible(): boolean {
@@ -46,14 +33,13 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 
 type Status = "idle" | "playing" | "paused" | "done";
 
-function TourDesktop() {
-  const reduce = useReducedMotion();
+export function TourFrame() {
   const wrap = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.8);
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
-  const inView = useInView(wrap, { amount: 0.45 });
+  const inView = useInView(wrap, { amount: 0.4 });
   const visible = usePageVisible();
   const active = inView && visible;
   const [chapter, setChapter] = useState(0);
@@ -101,13 +87,13 @@ function TourDesktop() {
       const x = (r.left + Math.min(r.width / 2, 120) - f.left) / s;
       const y = (r.top + Math.min(r.height / 2, 22) - f.top) / s;
       const ease = [0.45, 0, 0.2, 1] as const;
-      await Promise.all([animate(cx, x, { duration: 0.75, ease }), animate(cy, y, { duration: 0.75, ease })]);
+      await Promise.all([animate(cx, x, { duration: 0.7, ease }), animate(cy, y, { duration: 0.7, ease })]);
       if (signal.aborted) throw new Aborted();
       return el;
     };
     const press = async () => {
       setPresses((n) => n + 1);
-      await sleep(230, signal);
+      await sleep(220, signal);
     };
     return {
       sleep: (ms) => sleep(ms, signal),
@@ -118,6 +104,16 @@ function TourDesktop() {
         await press();
         if (action) action();
         else el.click();
+      },
+      type: async (target, text) => {
+        const el = (await point(target)) as HTMLTextAreaElement | HTMLInputElement;
+        el.focus({ preventScroll: true });
+        const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!;
+        for (let i = 1; i <= text.length; i++) {
+          setter.call(el, text.slice(0, i));
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          await sleep(24, signal);
+        }
       },
     };
   };
@@ -131,7 +127,7 @@ function TourDesktop() {
     try {
       if (from === 0) {
         resetDemo();
-        await sleep(500, c.signal);
+        await sleep(400, c.signal);
       }
       for (let i = from; i < CHAPTERS.length; i++) {
         setChapter(i);
@@ -139,15 +135,12 @@ function TourDesktop() {
           await CHAPTERS[i]!.run(makeApi(c.signal));
         } catch (e) {
           if (e instanceof Aborted) throw e;
-          console.warn(e); // a missing element skips the rest of this chapter, not the whole day
+          console.warn(e); // a missing element skips the rest of this scene, not the whole day
         }
       }
       setStatus("done");
     } catch (e) {
-      if (!(e instanceof Aborted)) {
-        console.warn(e);
-        setStatus("done");
-      }
+      if (!(e instanceof Aborted)) setStatus("done");
     } finally {
       if (ctl.current === c) setTour(false);
     }
@@ -159,126 +152,88 @@ function TourDesktop() {
     setStatus("paused");
   };
 
-  // Plays when the frame is on screen and pauses when it is not; a pause the viewer chose stays a pause.
-  const autoPaused = useRef(false);
+  // Pauses when the frame leaves the screen or the tab is hidden; never starts by itself.
   useEffect(() => {
-    if (reduce) return;
-    if (active && (status === "idle" || (status === "paused" && autoPaused.current))) {
-      autoPaused.current = false;
-      void play(status === "idle" ? 0 : chapter);
-    }
-    if (!active && status === "playing") {
-      pause();
-      autoPaused.current = true;
-    }
+    if (!active && status === "playing") pause();
   }, [active]);
-
   useEffect(() => () => ctl.current?.abort(), []);
 
   const current = CHAPTERS[chapter]!;
 
   return (
     <div className="flex flex-col gap-5">
-      <div ref={wrap} className="relative w-full overflow-hidden rounded-2xl border border-border bg-background shadow-overlay" style={{ height: FRAME_H * scale }}>
-        <div ref={frame} className="absolute top-0 left-0 origin-top-left font-sans" style={{ width: FRAME_W, height: FRAME_H, transform: `scale(${scale})` }}>
+      <div ref={wrap} className="relative w-full overflow-hidden rounded-xl border border-border bg-background shadow-[0_24px_60px_-28px_rgb(0_0_0/0.35)]" style={{ height: FRAME_H * scale }}>
+        <p className="sr-only">Bilde av CRM-et: startsiden «I dag». Start omvisningen eller åpne demoen for å bruke det.</p>
+        {/* Inert at rest: a picture of the product, out of the tab order; the tour lifts it while it plays. */}
+        <div ref={frame} inert={status !== "playing"} className="absolute top-0 left-0 origin-top-left" style={{ width: FRAME_W, height: FRAME_H, transform: `scale(${scale})` }}>
           <DemoApp embedded />
-          {/* The script drives the demo; the viewer takes over with «Prøv selv». */}
+          {/* At rest the frame is a picture of the product; during the tour the script drives it. */}
           <div className="absolute inset-0 z-[80]" aria-hidden="true" />
-          <motion.div className="pointer-events-none absolute top-0 left-0 z-[90]" style={{ x: cx, y: cy }} aria-hidden="true">
-            <AnimatePresence>
-              <motion.span
-                key={presses}
-                className="absolute -top-5 -left-5 size-10 rounded-full border-2 border-link"
-                initial={{ scale: 0.3, opacity: 0.9 }}
-                animate={{ scale: 1.4, opacity: 0 }}
-                transition={{ duration: 0.5 }}
-              />
-            </AnimatePresence>
-            <motion.svg key={`c${presses}`} width="26" height="30" viewBox="0 0 26 30" initial={{ scale: 0.82 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 14 }} className="drop-shadow-md">
-              <path d="M2 2 L2 24 L8 18.5 L12.5 28 L16.5 26.2 L12.2 17 L20 17 Z" fill="var(--foreground)" stroke="var(--background)" strokeWidth="2" strokeLinejoin="round" />
-            </motion.svg>
-          </motion.div>
-          <AnimatePresence>
-            {status === "done" && (
-              <motion.div className="absolute inset-0 z-[95] flex items-center justify-center bg-background/70 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <motion.div initial={{ scale: 0.92, y: 10 }} animate={{ scale: 1, y: 0 }} className="flex max-w-xl flex-col items-center gap-5 rounded-3xl border border-border bg-card p-10 text-center shadow-overlay">
-                  <p className="font-display text-4xl font-bold tracking-tight">Det var én arbeidsdag.</p>
-                  <p className="font-display text-xl text-muted-foreground">Nå er det deres tur. Alt i demoen kan klikkes på.</p>
-                  <div className="flex gap-3">
-                    <button type="button" onClick={() => showDemo()} className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 font-display text-lg font-semibold text-primary-foreground">
-                      Prøv selv <ArrowRight size={19} />
-                    </button>
-                    <button type="button" onClick={() => void play(0)} className="inline-flex h-12 items-center gap-2 rounded-xl border border-border px-6 font-display text-lg font-semibold">
-                      <RotateCcw size={18} /> Se igjen
-                    </button>
-                  </div>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {status === "playing" && (
+            <motion.div className="pointer-events-none absolute top-0 left-0 z-[90]" style={{ x: cx, y: cy }} aria-hidden="true">
+              <AnimatePresence>
+                <motion.span key={presses} className="absolute -top-5 -left-5 size-10 rounded-full border-2 border-ring" initial={{ scale: 0.3, opacity: 0.9 }} animate={{ scale: 1.4, opacity: 0 }} transition={{ duration: 0.5 }} />
+              </AnimatePresence>
+              <motion.svg key={`c${presses}`} width="26" height="30" viewBox="0 0 26 30" initial={{ scale: 0.84 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 16 }} className="drop-shadow-md">
+                <path d="M2 2 L2 24 L8 18.5 L12.5 28 L16.5 26.2 L12.2 17 L20 17 Z" fill="var(--foreground)" stroke="var(--background)" strokeWidth="2" strokeLinejoin="round" />
+              </motion.svg>
+            </motion.div>
+          )}
         </div>
+        <AnimatePresence>
+          {status !== "playing" && (
+            <motion.div className="absolute inset-0 z-10 flex items-end justify-center bg-gradient-to-t from-background/90 via-background/20 to-transparent pb-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-border bg-popover/95 p-1.5 shadow-overlay backdrop-blur">
+                <button type="button" onClick={() => void play(status === "paused" ? chapter : 0)} className="focus-ring inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 font-sans text-[15px] font-medium text-primary-foreground hover:bg-primary/90">
+                  {status === "done" ? <RotateCcw size={17} /> : <Play size={17} />}
+                  {status === "paused" ? "Fortsett omvisningen" : status === "done" ? "Se omvisningen igjen" : "Se en omvisning · 1 min"}
+                </button>
+                <button type="button" onClick={() => showDemo({ page: "today" })} className="focus-ring inline-flex h-11 items-center gap-2 rounded-xl px-4 font-sans text-[15px] font-medium hover:bg-accent">
+                  Utforsk selv <ArrowRight size={16} />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
-        <div className="min-h-[92px]">
+        <div className="min-h-[72px]">
           <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={chapter} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
-              <p className="font-mono text-sm text-link">
-                {chapter + 1} / {CHAPTERS.length}
-              </p>
-              <p className="text-[clamp(1.25rem,2vw,1.6rem)] leading-snug font-bold tracking-tight">{current.title}</p>
-              <p className="max-w-[70ch] text-[16px] leading-relaxed text-muted-foreground">{current.text}</p>
+            <motion.div key={status === "idle" ? "idle" : chapter} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.2 }}>
+              {status === "idle" ? (
+                <p className="max-w-[70ch] text-[15px] leading-relaxed text-muted-foreground">Dette er det ekte systemet med fiktive data, ikke et opptak. Omvisningen viser seks situasjoner fra en arbeidsdag; du kan stoppe den når som helst.</p>
+              ) : (
+                <>
+                  <p className="font-sans text-xs text-muted-foreground tnum">
+                    {chapter + 1} av {CHAPTERS.length}
+                  </p>
+                  <p className="text-[17px] font-semibold">{current.title}</p>
+                  <p className="max-w-[70ch] text-[15px] leading-relaxed text-muted-foreground">{current.text}</p>
+                </>
+              )}
             </motion.div>
           </AnimatePresence>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {status === "playing" ? (
-            <button type="button" onClick={() => ((autoPaused.current = false), pause())} className="inline-flex h-11 items-center gap-2 rounded-xl border border-border px-4 font-semibold hover:bg-accent">
-              <Pause size={17} /> Pause
-            </button>
-          ) : (
-            <button type="button" onClick={() => void play(status === "done" ? 0 : chapter)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-border px-4 font-semibold hover:bg-accent">
-              <Play size={17} /> {status === "done" ? "Se igjen" : "Spill av"}
-            </button>
-          )}
-          <button type="button" onClick={() => showDemo()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground">
-            Prøv selv <ArrowRight size={17} />
+        {status === "playing" && (
+          <button type="button" onClick={pause} className="focus-ring inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 font-sans text-sm font-medium hover:bg-accent">
+            <Pause size={16} /> Pause
           </button>
-        </div>
+        )}
       </div>
-      <ol className="grid grid-cols-6 gap-2" aria-label="Kapitler">
+      <ol className="grid grid-cols-3 gap-x-3 gap-y-2 lg:grid-cols-6" aria-label="Situasjoner i omvisningen">
         {CHAPTERS.map((c, i) => (
           <li key={c.title}>
-            <button type="button" onClick={() => void play(i)} className="group flex w-full flex-col gap-1.5 text-left" aria-current={i === chapter ? "step" : undefined}>
-              <span className="relative h-1 overflow-hidden rounded-full bg-secondary">
-                {(i < chapter || status === "done") && <span className="absolute inset-0 bg-link" />}
-                {i === chapter && status === "playing" && <motion.span className="absolute inset-y-0 left-0 bg-link" initial={{ width: "0%" }} animate={{ width: "100%" }} transition={{ duration: c.seconds, ease: "linear" }} />}
+            <button type="button" onClick={() => void play(i)} className="group flex w-full flex-col gap-1.5 text-left" aria-current={i === chapter && status !== "idle" ? "step" : undefined}>
+              <span className="relative h-0.5 overflow-hidden rounded-full bg-border">
+                {status !== "idle" && (i < chapter || status === "done") && <span className="absolute inset-0 bg-foreground/60" />}
+                {i === chapter && status === "playing" && <motion.span className="absolute inset-y-0 left-0 bg-foreground" initial={{ width: "0%" }} animate={{ width: "100%" }} transition={{ duration: c.seconds, ease: "linear" }} />}
               </span>
-              <span className={`truncate text-[13px] ${i === chapter ? "font-semibold" : "text-muted-foreground group-hover:text-foreground"}`}>{c.title}</span>
+              <span className={`truncate font-sans text-[13px] ${i === chapter && status !== "idle" ? "font-medium text-foreground" : "text-muted-foreground group-hover:text-foreground"}`}>{c.title}</span>
             </button>
           </li>
         ))}
       </ol>
     </div>
-  );
-}
-
-export function Tour() {
-  const desktop = useDesktop();
-  return (
-    <section id="aksjon" className="scroll-mt-16 border-b border-border bg-wash">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-20 sm:px-6 lg:py-28">
-        <div className="flex max-w-3xl flex-col gap-4">
-          <p className="eyebrow">Se det i aksjon</p>
-          <h2 className="text-[clamp(2rem,4.4vw,3.4rem)] leading-[1.05] font-bold tracking-[-0.025em]">{desktop ? "En arbeidsdag på drøyt ett minutt" : "En arbeidsdag i seks scener"}</h2>
-          <p className="max-w-[62ch] text-[18px] leading-relaxed text-muted-foreground">
-            {desktop
-              ? "Dette er ikke et opptak. Det er det ekte systemet med fiktive data, og det spiller av seg selv. Trykk «Prøv selv» når som helst for å ta over."
-              : "På en større skjerm spiller det ekte systemet av seg selv her. På mobilen kan dere bla gjennom dagen, og hver scene kan prøves i demoen."}
-          </p>
-        </div>
-        {desktop ? <TourDesktop /> : <DayStoryPlayer />}
-      </div>
-    </section>
   );
 }

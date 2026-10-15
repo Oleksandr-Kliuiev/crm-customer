@@ -165,7 +165,10 @@ export function receiveWebApplication(entry: BrregEntry, title: string, summary:
     category: entry.nace.label.split(" ").slice(0, 3).join(" "),
     scores: {},
   };
-  patchDb((db) => ({ applications: [...db.applications, app] }));
+  patchDb((db) => ({
+    applications: [...db.applications, app],
+    notices: [{ id: nextId("n"), at: new Date(), kind: "submission", text: `Ny søknad i «Vekstprogrammet vår 2027»: ${app.caseNo}`, appId: app.id, orgId, read: false }, ...db.notices],
+  }));
   flash(app.id);
   addActivity({ type: "submission", at: new Date(), orgId, personId: contact.id, actorId: "system", title: `Søknad ${app.caseNo} mottatt via nettskjema`, meta: "Kvittering sendt automatisk" });
   toast({ title: `Ny søknad: ${app.caseNo}`, body: `${entry.name} · kvittering sendt`, tone: "info" });

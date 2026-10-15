@@ -1,4 +1,4 @@
-// "Hva dere får igjen": money and time. The client's own figures drive it; every assumption is visible and movable.
+// Costs compared with HubSpot, in kroner and in hours. The client's own figures drive it; every assumption is visible.
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
@@ -10,7 +10,7 @@ import { CostChart } from "./CostChart";
 function Slider({ id, label, value, min, max, step, onChange, format }: { id: string; label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; format: (v: number) => string }) {
   return (
     <label htmlFor={id} className="flex flex-col gap-1.5">
-      <span className="flex items-baseline justify-between gap-3 text-[15px]">
+      <span className="flex items-baseline justify-between gap-3 text-[14px]">
         <span>{label}</span>
         <span className="font-semibold tnum">{format(value)}</span>
       </span>
@@ -49,18 +49,15 @@ export function Economics() {
   const kr = (v: number) => fmtKr(v, "nb");
 
   return (
-    <section id="gevinst" className="scroll-mt-16 border-b border-border">
-      <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-20 sm:px-6 lg:py-28">
-        <div className="flex max-w-3xl flex-col gap-4">
-          <p className="eyebrow">Hva dere får igjen</p>
-          <h2 className="text-[clamp(2rem,4.4vw,3.4rem)] leading-[1.05] font-bold tracking-[-0.025em]">Penger tilbake hvert år. Og tid til gründerne.</h2>
-          <p className="max-w-[60ch] text-[18px] leading-relaxed text-muted-foreground">
-            Tallene under er eksempler. Legg inn deres egne, så ser dere regnestykket for dere, i kroner og i timer.
-          </p>
+    <section id="kostnader" className="scroll-mt-16 border-b border-border">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-16 sm:px-6 lg:py-24">
+        <div className="flex max-w-3xl flex-col gap-3">
+          <h2 className="text-[clamp(1.6rem,3vw,2.2rem)] leading-tight font-semibold tracking-[-0.015em]">Kostnader sammenlignet med HubSpot</h2>
+          <p className="max-w-[62ch] text-[16px] leading-relaxed text-muted-foreground">Regnestykket bruker eksempeltall. Legg inn deres egne, så oppdateres det med en gang, i kroner og i timer.</p>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.35fr)]">
-          <div className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 shadow-raised">
+          <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-raised">
             <Group title="HubSpot i dag">
               <div role="radiogroup" aria-label="HubSpot i dag" className="flex flex-col gap-1.5">
                 {PRESETS.map((p) => {
@@ -72,7 +69,7 @@ export function Economics() {
                       role="radio"
                       aria-checked={on}
                       onClick={() => set("preset", p.id)}
-                      className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-[15px] transition-colors ${on ? "border-link" : "border-border hover:bg-accent/60"}`}
+                      className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-left text-[14px] transition-colors ${on ? "border-link" : "border-border hover:bg-accent/60"}`}
                     >
                       <span className={`inline-flex size-4 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-link" : "border-input"}`}>{on && <motion.span layoutId="preset-dot" className="size-2 rounded-full bg-link" />}</span>
                       <span className="min-w-0 flex-1 font-medium">{p.label}</span>
@@ -109,27 +106,27 @@ export function Economics() {
 
           {/* On phones the answer comes first; the assumptions follow. */}
           <div className="order-first flex min-w-0 flex-col gap-4 lg:order-none">
-            <div className="grid overflow-hidden rounded-3xl bg-night text-night-fg sm:grid-cols-2">
-              <div className="flex flex-col gap-2 p-6 sm:border-r sm:border-night-line">
-                <span className="text-sm text-night-muted">Spart i kroner per år</span>
-                <span className={`text-[clamp(2.2rem,4.2vw,3.2rem)] leading-none font-bold tracking-tight ${r.cashPerYear > 0 ? "text-glow" : "text-night-fg"}`}>
+            <div className="grid overflow-hidden rounded-xl border border-border bg-card shadow-raised sm:grid-cols-2">
+              <div className="flex flex-col gap-2 p-5 sm:border-r sm:border-border">
+                <span className="text-sm text-muted-foreground">Spart i kroner per år</span>
+                <span className="text-[2rem] leading-none font-semibold tracking-tight">
                   <Ticker value={Math.max(0, r.cashPerYear)} lang="nb" format={kr} />
                 </span>
-                <span className="text-sm text-night-muted">
+                <span className="text-sm text-muted-foreground">
                   HubSpot {kr(r.hubspotMonthly)} − eget CRM {kr(r.ownMonthly)} per måned
                 </span>
               </div>
-              <div className="flex flex-col gap-2 border-t border-night-line p-6 sm:border-t-0">
-                <span className="text-sm text-night-muted">Frigjort tid per år</span>
-                <span className="text-[clamp(2.2rem,4.2vw,3.2rem)] leading-none font-bold tracking-tight">
+              <div className="flex flex-col gap-2 border-t border-border p-5 sm:border-t-0">
+                <span className="text-sm text-muted-foreground">Frigjort tid per år</span>
+                <span className="text-[2rem] leading-none font-semibold tracking-tight">
                   <Ticker value={r.hoursSaved} lang="nb" format={(v) => `${fmtNumber(v, "nb")} t`} />
                 </span>
-                <span className="text-sm text-night-muted">
-                  ≈ {fmtNumber(r.weeksSaved, "nb", 1)} arbeidsuker mer med gründerne · verdt {kr(r.timeValuePerYear)}
+                <span className="text-sm text-muted-foreground">
+                  ≈ {fmtNumber(r.weeksSaved, "nb", 1)} arbeidsuker · verdt {kr(r.timeValuePerYear)}
                 </span>
               </div>
             </div>
-            <div className="rounded-3xl border border-border bg-card p-5 shadow-raised">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-raised">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-[15px] font-semibold">Samlet kostnad over {inp.years} år</p>
                 <div className="flex gap-1 rounded-lg bg-secondary p-0.5 text-sm">
@@ -142,7 +139,7 @@ export function Economics() {
               </div>
               <CostChart r={r} years={inp.years} />
             </div>
-            <motion.p key={`${cheaper}-${r.breakEvenMonth}-${r.breakEvenWithTime}`} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="text-[17px] leading-relaxed">
+            <motion.p key={`${cheaper}-${r.breakEvenMonth}-${r.breakEvenWithTime}`} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="text-[16px] leading-relaxed">
               {cheaper && r.breakEvenMonth !== null && r.breakEvenMonth <= months ? (
                 <>
                   Investeringen er tjent inn etter <strong>{r.breakEvenMonth} måneder</strong>

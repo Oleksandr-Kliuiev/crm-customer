@@ -151,6 +151,58 @@ export interface BrregEntry {
   manager: string;
 }
 
+/** A calendar event from Outlook or Bookings that the CRM knows about (design-system §4.2 «Dagens møter»). */
+export interface Meeting {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  orgId?: string;
+  personIds: string[];
+  ownerId: string;
+  place: string;
+  online: boolean;
+  source: "Bookings" | "Outlook";
+  logged?: boolean;
+}
+
+/** A form submission the automatic matching was unsure about (design-system §4.7 «Til vurdering»). */
+export interface Submission {
+  id: string;
+  form: string;
+  at: Date;
+  name: string;
+  email: string;
+  orgName: string;
+  candidateId: string;
+  reason: string;
+  status: "pending" | "linked" | "created" | "ignored";
+}
+
+export type NoticeKind = "assigned" | "mention" | "due" | "submission" | "jury" | "signature" | "bounce";
+
+/** An entry in Varsler (design-system §4.10). */
+export interface Notice {
+  id: string;
+  at: Date;
+  kind: NoticeKind;
+  actorId?: string;
+  text: string;
+  orgId?: string;
+  appId?: string;
+  read: boolean;
+}
+
+/** Something that needs fixing: a bounce, a stalled signature, a registry change (design-system §4.2, card 7). */
+export interface Problem {
+  id: string;
+  kind: "bounce" | "signature" | "registry";
+  title: string;
+  detail: string;
+  orgId?: string;
+  resolved?: boolean;
+}
+
 export interface Db {
   staff: Staff[];
   orgs: Org[];
@@ -163,4 +215,8 @@ export interface Db {
   templates: Template[];
   mailings: Mailing[];
   brreg: BrregEntry[];
+  meetings: Meeting[];
+  submissions: Submission[];
+  notices: Notice[];
+  problems: Problem[];
 }

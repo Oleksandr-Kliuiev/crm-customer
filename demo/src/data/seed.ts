@@ -3,6 +3,7 @@ import { at } from "../lib/format";
 import { chance, int, mulberry32, pick, type Rng } from "../lib/rng";
 import { FIRST_NAMES, KOMMUNER, LAST_NAMES, NACE, ORG_SEEDS, STREETS, TITLES } from "./catalog";
 import { seedPrograms } from "./seed-programs";
+import { seedWork } from "./seed-work";
 import type { Activity, Db, Org, Person, Phase, Staff, Task } from "./types";
 
 export const ME = "s1";
@@ -188,5 +189,5 @@ export function createDb(): Db {
     const latest = activities.find((a) => a.orgId === org.id);
     if (latest) org.lastActivity = latest.at;
   }
-  return { staff: STAFF, orgs, persons, activities, tasks: makeTasks(), ...seedPrograms(r, orgs, persons) };
+  return { staff: STAFF, orgs, persons, activities, tasks: makeTasks(), ...seedPrograms(r, orgs, persons), ...seedWork(persons) };
 }
