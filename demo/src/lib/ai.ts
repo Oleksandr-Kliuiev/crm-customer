@@ -32,8 +32,9 @@ async function streamPrepared(text: string, onText: (t: string) => void, signal?
   }
 }
 
-export async function streamText(prompt: string, prepared: string, onText: (t: string) => void, signal?: AbortSignal): Promise<AiSource> {
-  const sample = await getSample();
+export async function streamText(prompt: string, prepared: string, onText: (t: string) => void, signal?: AbortSignal, allowLive = true): Promise<AiSource> {
+  // A live call needs the viewer's own click (it asks for consent); the guided tour always uses the prepared answer.
+  const sample = allowLive ? await getSample() : null;
   if (sample) {
     try {
       await sample(prompt, { onText: ({ text }) => onText(text), signal, modelTier: "quick" });

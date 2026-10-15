@@ -109,15 +109,19 @@ function MobileExtras({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function DemoApp() {
+/**
+ * `embedded`: rendered inside the concept page's tour frame (a transformed box, so its fixed overlays stay inside it).
+ * The layout is then always the desktop one and the main area scrolls on its own instead of the window.
+ */
+export function DemoApp({ embedded = false }: { embedded?: boolean }) {
   useLiveFeed();
   const route = useStore((s) => s.route);
   const role = useStore((s) => s.role);
   const [menu, setMenu] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-border bg-sidebar lg:flex">
+    <div className={embedded ? "flex h-full bg-background text-foreground" : "flex min-h-screen bg-background"}>
+      <aside className={embedded ? "flex h-full w-60 shrink-0 flex-col border-r border-border bg-sidebar" : "sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-border bg-sidebar lg:flex"}>
         <Brand />
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
           <Sidebar />
@@ -125,29 +129,31 @@ export function DemoApp() {
         <Me />
       </aside>
 
-      <AnimatePresence>
-        {menu && (
-          <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
-            <motion.div className="absolute inset-0 bg-black/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenu(false)} />
-            <motion.aside
-              className="absolute top-0 bottom-0 left-0 flex w-64 flex-col border-r border-border bg-sidebar"
-              initial={{ x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{ type: "spring", stiffness: 380, damping: 36 }}
-            >
-              <Brand />
-              <Sidebar onNavigate={() => setMenu(false)} />
-              <MobileExtras onDone={() => setMenu(false)} />
-              <Me />
-            </motion.aside>
-          </div>
-        )}
-      </AnimatePresence>
+      {!embedded && (
+        <AnimatePresence>
+          {menu && (
+            <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
+              <motion.div className="absolute inset-0 bg-black/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenu(false)} />
+              <motion.aside
+                className="absolute top-0 bottom-0 left-0 flex w-64 flex-col border-r border-border bg-sidebar"
+                initial={{ x: "-100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "-100%" }}
+                transition={{ type: "spring", stiffness: 380, damping: 36 }}
+              >
+                <Brand />
+                <Sidebar onNavigate={() => setMenu(false)} />
+                <MobileExtras onDone={() => setMenu(false)} />
+                <Me />
+              </motion.aside>
+            </div>
+          )}
+        </AnimatePresence>
+      )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onMenu={() => setMenu(true)} />
-        <main id="demo-main" className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+      <div className={embedded ? "flex h-full min-w-0 flex-1 flex-col" : "flex min-w-0 flex-1 flex-col"}>
+        <Topbar onMenu={() => setMenu(true)} embedded={embedded} />
+        <main id="demo-main" className={embedded ? "scrollbar-thin min-h-0 min-w-0 flex-1 overflow-y-auto px-8 py-6" : "min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8"}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={`${role}-${route.page}-${route.id ?? ""}`}
@@ -163,7 +169,7 @@ export function DemoApp() {
       </div>
 
       <Sheets />
-      <CommandPalette />
+      <CommandPalette shortcut={!embedded} />
       <Toaster />
     </div>
   );

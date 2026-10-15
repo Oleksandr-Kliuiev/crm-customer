@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronRight, FileText, ShieldCheck, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "../../components/ui";
+import type { Application } from "../../data/types";
 import { setScore, weightedScore } from "../../lib/actions";
 import { addDays, fmtDate, fmtNumber, NOW } from "../../lib/format";
 import { springPop } from "../../lib/motion";
@@ -10,17 +11,20 @@ import { toast, useStore } from "../../lib/store";
 
 const JUROR = "j1";
 
+const isDone = (a: Application) => !!a.scores[JUROR]?.every((v) => v > 0);
+
 export function Jury() {
   const lang = useStore((s) => s.lang);
   const apps = useStore((s) => s.db.applications);
   const orgs = useStore((s) => s.db.orgs);
   const criteria = useStore((s) => s.db.criteria);
   const assigned = useMemo(() => apps.filter((a) => a.stage === "jury" && a.conflictJurorId !== JUROR), [apps]);
-  const pendingFirst = useMemo(() => [...assigned].sort((a, b) => Number(!!a.scores[JUROR]?.every((v) => v > 0)) - Number(!!b.scores[JUROR]?.every((v) => v > 0))), [assigned]);
-  const [index, setIndex] = useState(0);
+  // The application on screen stays put when its last criterion is scored; «Neste» moves on.
+  const [currentId, setCurrentId] = useState(() => (assigned.find((a) => !isDone(a)) ?? assigned[0])?.id ?? null);
   const [delivered, setDelivered] = useState<string | null>(null);
-  const app = pendingFirst[Math.min(index, pendingFirst.length - 1)];
-  const doneCount = assigned.filter((a) => a.scores[JUROR]?.every((v) => v > 0)).length;
+  const app = assigned.find((a) => a.id === currentId) ?? assigned.find((a) => !isDone(a)) ?? assigned[0];
+  const next = assigned.find((a) => a.id !== app?.id && !isDone(a));
+  const doneCount = assigned.filter(isDone).length;
   if (!app) return <p className="text-muted-foreground">Ingen tildelte søknader.</p>;
   const org = orgs.find((o) => o.id === app.orgId)!;
   const mine = app.scores[JUROR] ?? [0, 0, 0, 0];
@@ -31,7 +35,7 @@ export function Jury() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 lg:flex-row lg:items-start lg:justify-center">
       <div className="w-full max-w-[400px] shrink-0 rounded-[2.4rem] border border-border bg-card p-2.5 shadow-overlay">
-        <div className="flex h-[760px] flex-col overflow-hidden rounded-[1.9rem] border border-border bg-background">
+        <div className="flex h-[672px] flex-col overflow-hidden rounded-[1.9rem] border border-border bg-background">
           <header className="flex flex-col gap-1.5 border-b border-border px-4 pt-5 pb-3">
             <div className="flex items-center gap-2">
               <span className="flex-1 font-semibold">Mine vurderinger</span>
@@ -98,6 +102,7 @@ export function Jury() {
                             role="radio"
                             aria-checked={on}
                             aria-label={`${c.label}: ${n} av 5`}
+                            data-tour={`score-${ci}-${n}`}
                             whileTap={{ scale: 0.9 }}
                             animate={on ? { scale: [1, 1.12, 1] } : { scale: 1 }}
                             transition={springPop}
@@ -127,12 +132,12 @@ export function Jury() {
           </div>
           <footer className="flex items-center gap-2 border-t border-border px-4 pt-3 pb-5">
             <span className="flex-1 text-[13px] text-muted-foreground tnum">{ready ? `Vektet snitt ${avg !== null ? fmtNumber(avg, lang, 1) : "–"}` : `${mine.filter((v) => v > 0).length} av 4 kriterier vurdert`}</span>
-            {delivered === app.id && index < pendingFirst.length - 1 ? (
-              <Button variant="outline" icon={<ChevronRight size={16} />} onClick={() => (setIndex((i) => i + 1), setDelivered(null))}>
+            {delivered === app.id && next ? (
+              <Button variant="outline" icon={<ChevronRight size={16} />} onClick={() => (setCurrentId(next.id), setDelivered(null))}>
                 Neste
               </Button>
             ) : (
-              <Button variant="primary" size="lg" disabled={!ready} onClick={() => setDelivered(app.id)}>
+              <Button variant="primary" size="lg" disabled={!ready} onClick={() => setDelivered(app.id)} data-tour="jury-deliver">
                 Lever
               </Button>
             )}

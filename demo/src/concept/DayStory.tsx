@@ -17,7 +17,8 @@ const STEPS: { time: string; title: string; body: string; scene: ReactNode; rout
 
 const STEP_MS = 6200;
 
-export function DayStory() {
+/** Scene-by-scene day story: the tour for phones, where the embedded desktop demo would be too small to read. */
+export function DayStoryPlayer() {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.4 });
@@ -33,12 +34,7 @@ export function DayStory() {
 
   const step = STEPS[i]!;
   return (
-    <section id="dag" className="scroll-mt-16 border-b border-border">
-      <div ref={ref} className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-16 sm:px-6 lg:py-20" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-        <div className="flex max-w-2xl flex-col gap-3">
-          <p className="eyebrow">En dag i systemet</p>
-          <h2 className="text-[clamp(1.7rem,3.4vw,2.6rem)] leading-tight font-bold tracking-tight">Fra morgenoversikt til evaluering, uten regneark ved siden av</h2>
-        </div>
+    <div ref={ref} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <ol className="flex flex-col gap-1">
             {STEPS.map((s, idx) => {
@@ -81,7 +77,6 @@ export function DayStory() {
             </Button>
           </div>
         </div>
-      </div>
-    </section>
+    </div>
   );
 }

@@ -91,7 +91,7 @@ export function EventPage({ id }: { id: string }) {
             ["eval", t("events.evaluation")],
           ] as const
         ).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setTab(k)} className={`relative px-3 py-2 text-sm ${tab === k ? "font-medium" : "text-muted-foreground hover:text-foreground"}`}>
+          <button key={k} type="button" onClick={() => setTab(k)} data-tour={`tab-${k}`} className={`relative px-3 py-2 text-sm ${tab === k ? "font-medium" : "text-muted-foreground hover:text-foreground"}`}>
             {label}
             {tab === k && <motion.span layoutId="event-tab" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
           </button>
@@ -182,7 +182,7 @@ function CheckIn({ ev, registered }: { ev: EventItem; registered: Registration[]
         </span>
       </div>
       <ul className="grid gap-2 sm:grid-cols-2">
-        {list.slice(0, 16).map((r) => {
+        {list.slice(0, 16).map((r, idx) => {
           const p = persons.find((x) => x.id === r.personId);
           const on = r.status === "attended";
           return (
@@ -191,6 +191,7 @@ function CheckIn({ ev, registered }: { ev: EventItem; registered: Registration[]
                 type="button"
                 whileTap={{ scale: 0.97 }}
                 onClick={() => toggleAttendance(ev.id, r.personId)}
+                data-tour={`checkin-${idx}`}
                 className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${on ? "border-success bg-success-subtle" : "border-border hover:bg-accent/60"}`}
               >
                 <span className="min-w-0 flex-1">

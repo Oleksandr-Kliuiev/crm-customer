@@ -41,7 +41,7 @@ export function SignSheet({ open, orgId }: { open: boolean; orgId?: string }) {
             <Button variant="ghost" onClick={() => openSheet(null)}>
               Avbryt
             </Button>
-            <Button variant="primary" icon={<ShieldCheck size={15} />} onClick={() => orgId && (cancel.current = startSigning(orgId, setStep))}>
+            <Button variant="primary" icon={<ShieldCheck size={15} />} onClick={() => orgId && (cancel.current = startSigning(orgId, setStep))} data-tour="sign-send">
               Send til signering
             </Button>
           </>

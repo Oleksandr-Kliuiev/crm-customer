@@ -8,7 +8,7 @@ import type { Stage } from "../../data/types";
 import { fullName, moveApplication, personById, weightedScore } from "../../lib/actions";
 import { streamText, type AiSource } from "../../lib/ai";
 import { fmtDate, fmtKr, fmtNumber } from "../../lib/format";
-import { openSheet, useStore } from "../../lib/store";
+import { getState, openSheet, useStore } from "../../lib/store";
 
 const STAGES: { id: Stage; label: string }[] = [
   { id: "received", label: "Mottatt" },
@@ -48,7 +48,7 @@ export function AppDetailSheet({ open, id }: { open: boolean; id?: string }) {
     const prompt =
       `Oppsummer denne søknaden til et næringsprogram i to korte setninger på norsk bokmål for en rådgiver. Ikke vurder eller anbefal. ` +
       `Søker: ${org.name} (${org.employees} ansatte, ${org.nace.label}, ${org.kommune}). Prosjekt: ${app.title}. Søkt beløp: ${app.amount} kr. Beskrivelse: ${app.summary}`;
-    const src = await streamText(prompt, app.summary, setSummary, ctl.current.signal);
+    const src = await streamText(prompt, app.summary, setSummary, ctl.current.signal, !getState().tour);
     setSource(src);
     setBusy(false);
   };
@@ -72,7 +72,7 @@ export function AppDetailSheet({ open, id }: { open: boolean; id?: string }) {
             <p className="flex flex-1 items-center gap-1.5 text-xs font-semibold text-info-subtle-foreground">
               <Sparkles size={13} /> KI-sammendrag · kontroller mot søknaden
             </p>
-            <Button size="sm" variant="ghost" icon={<RotateCcw size={13} />} disabled={busy} onClick={regenerate}>
+            <Button size="sm" variant="ghost" icon={<RotateCcw size={13} />} disabled={busy} onClick={regenerate} data-tour="ai-regen">
               {busy ? "Skriver …" : "Lag på nytt"}
             </Button>
           </div>

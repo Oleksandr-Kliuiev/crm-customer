@@ -9,11 +9,12 @@ import { useT } from "../../i18n/strings";
 import { dayDiff, fmtDate, fmtDue, fmtTime, fmtWeekday } from "../../lib/format";
 import { go, toggleTask, useStore } from "../../lib/store";
 
-function Kpi({ label, value, sub, icon, onClick }: { label: string; value: ReactNode; sub?: ReactNode; icon: ReactNode; onClick: () => void }) {
+function Kpi({ label, value, sub, icon, onClick, tour }: { label: string; value: ReactNode; sub?: ReactNode; icon: ReactNode; onClick: () => void; tour?: string }) {
   return (
     <motion.button
       type="button"
       onClick={onClick}
+      data-tour={tour}
       whileHover={{ y: -2 }}
       whileTap={{ scale: 0.98 }}
       transition={{ type: "spring", stiffness: 500, damping: 30 }}
@@ -61,7 +62,7 @@ export function Today() {
       </header>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Kpi label={t("today.newApps")} icon={<FileText size={15} />} value={<Ticker value={received.length} lang={lang} />} sub={received.at(-1)?.caseNo} onClick={() => go({ page: "apps" })} />
+        <Kpi tour="kpi-0" label={t("today.newApps")} icon={<FileText size={15} />} value={<Ticker value={received.length} lang={lang} />} sub={received.at(-1)?.caseNo} onClick={() => go({ page: "apps" })} />
         <Kpi label={t("today.tasksToday")} icon={<ListChecks size={15} />} value={<Ticker value={dueToday} lang={lang} />} sub={myTasks.find((x) => !x.done)?.title} onClick={() => go({ page: "tasks" })} />
         <Kpi
           label={t("today.tomorrow")}
@@ -99,8 +100,8 @@ export function Today() {
             <h2 className="mb-1 font-semibold">{t("today.feed")}</h2>
             <ul className="flex flex-col">
               <AnimatePresence initial={false}>
-                {db.activities.slice(0, 7).map((a) => (
-                  <ActivityItem key={a.id} a={a} />
+                {db.activities.slice(0, 7).map((a, i) => (
+                  <ActivityItem key={a.id} a={a} tourId={i === 0 ? "feed-0" : undefined} />
                 ))}
               </AnimatePresence>
             </ul>

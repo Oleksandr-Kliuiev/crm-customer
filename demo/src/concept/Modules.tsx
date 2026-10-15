@@ -4,25 +4,25 @@ import { ArrowUpRight, Building, CalendarDays, CalendarCheck, FileText, Mail, Sq
 import type { ReactNode } from "react";
 import { type Route, showDemo } from "../lib/store";
 
-const MODULES: { icon: ReactNode; title: string; body: string; route: Route; points: string[] }[] = [
-  { icon: <Building size={20} />, title: "Kontakter og organisasjoner", body: "Ett register for selskaper og personer, med fase, bransje og kommune.", route: { page: "orgs" }, points: ["Brønnøysund-oppslag", "Segmenter og eksport", "Dubletter slås sammen"] },
-  { icon: <FileText size={20} />, title: "Skjema og innsendinger", body: "Skjema på nettsiden som går rett inn i CRM, med kvittering og saksnummer.", route: { page: "forms" }, points: ["Innebygd i Squarespace", "Samtykker", "Vedlegg med virussjekk"] },
-  { icon: <CalendarDays size={20} />, title: "Arrangementer", body: "Fra påmelding til evaluering, uten regneark ved siden av.", route: { page: "event", id: "e1" }, points: ["Venteliste som rykker opp", "Innsjekk på nettbrett", "Evaluering etter 2 timer"] },
-  { icon: <SquareKanban size={20} />, title: "Søknader og jury", body: "Søknadsrunder på en tavle, med jury, kriterier og vektet snitt.", route: { page: "apps" }, points: ["Eksterne jurymedlemmer", "Habilitet", "KI-sammendrag"] },
-  { icon: <Mail size={20} />, title: "E-post og utsendelser", body: "Maler rådgiverne selv endrer, og utsendelser bare til dem som har samtykket.", route: { page: "email" }, points: ["30 sekunder til å angre", "Ærlig statistikk", "Avmelding og sperrer"] },
-  { icon: <CalendarCheck size={20} />, title: "Møter og signering", body: "Booking via Microsoft Bookings og avtaler signert med BankID.", route: { page: "meetings" }, points: ["Ledige tider fra Outlook", "Teams-lenke", "Signert PDF arkiveres"] },
+const MODULES: { icon: ReactNode; module: string; title: string; body: string; route: Route; points: string[] }[] = [
+  { icon: <Building size={20} />, module: "Kontakter og organisasjoner", title: "Registeret fyller seg selv ut", body: "Skriv et organisasjonsnummer, resten hentes fra Brønnøysund og holdes oppdatert hver natt.", route: { page: "orgs" }, points: ["Fase, bransje, kommune", "Segmenter og eksport", "Dubletter slås sammen"] },
+  { icon: <FileText size={20} />, module: "Skjema og innsendinger", title: "Skjema som går rett inn", body: "Søknader og påmeldinger fra nettsiden blir kontakter, saker og kvitteringer av seg selv.", route: { page: "forms" }, points: ["Innebygd i Squarespace", "Samtykker", "Vedlegg med virussjekk"] },
+  { icon: <CalendarDays size={20} />, module: "Arrangementer", title: "Arrangementer uten regneark", body: "Påmelding, venteliste, innsjekk og evaluering på ett sted.", route: { page: "event", id: "e1" }, points: ["Venteliste som rykker opp", "Innsjekk på nettbrett", "Evaluering etter 2 timer"] },
+  { icon: <SquareKanban size={20} />, module: "Søknader og jury", title: "Søknadsrunder uten e-postkaos", body: "Hele runden på en tavle, med jury, kriterier, habilitet og vektet snitt.", route: { page: "apps" }, points: ["Eksterne jurymedlemmer", "KI-sammendrag", "Svarbrev fra mal"] },
+  { icon: <Mail size={20} />, module: "E-post og utsendelser", title: "E-post som respekterer samtykke", body: "Maler rådgiverne endrer selv, og utsendelser bare til dem som har sagt ja.", route: { page: "email" }, points: ["30 sekunder til å angre", "Ærlig statistikk", "Avmelding og sperrer"] },
+  { icon: <CalendarCheck size={20} />, module: "Møter og signering", title: "Møter og avtaler uten papir", body: "Booking via Microsoft Bookings og avtaler signert med BankID.", route: { page: "meetings" }, points: ["Ledige tider fra Outlook", "Teams-lenke", "Signert PDF arkiveres"] },
 ];
 
 const SHARED = ["Tidslinje på hvert kort", "Oppgaver og varsler", "KI foreslår, du bestemmer", "Norsk og engelsk", "Lys og mørk modus", "Universell utforming"];
 
 export function Modules() {
   return (
-    <section className="border-b border-border bg-wash">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-16 sm:px-6 lg:py-20">
+    <section id="losning" className="scroll-mt-16 border-b border-border">
+      <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-20 sm:px-6 lg:py-28">
         <div className="flex max-w-2xl flex-col gap-3">
           <p className="eyebrow">Løsningen</p>
-          <h2 className="text-[clamp(1.7rem,3.4vw,2.6rem)] leading-tight font-bold tracking-tight">Seks moduler, ett system</h2>
-          <p className="text-[17px] leading-relaxed text-muted-foreground">Hver modul er laget for én del av arbeidet, og alt havner på samme tidslinje. Trykk på et kort for å prøve det i demoen.</p>
+          <h2 className="text-[clamp(2rem,4.4vw,3.4rem)] leading-[1.05] font-bold tracking-[-0.025em]">Alt dere trenger. Ingenting dere ikke trenger.</h2>
+          <p className="text-[18px] leading-relaxed text-muted-foreground">Seks moduler, én tidslinje. Trykk på et kort for å prøve det i demoen.</p>
         </div>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {MODULES.map((m) => (
@@ -41,7 +41,8 @@ export function Modules() {
                     <ArrowUpRight size={18} />
                   </motion.span>
                 </span>
-                <strong className="text-[17px] leading-snug">{m.title}</strong>
+                <span className="font-sans text-xs font-medium text-muted-foreground uppercase">{m.module}</span>
+                <strong className="-mt-1 text-[19px] leading-snug">{m.title}</strong>
                 <span className="text-[15px] leading-relaxed text-muted-foreground">{m.body}</span>
                 <span className="mt-auto flex flex-wrap gap-1.5 pt-1">
                   {m.points.map((p) => (

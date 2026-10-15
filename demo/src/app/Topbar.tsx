@@ -6,7 +6,7 @@ import { useT } from "../i18n/strings";
 import { applyTheme, openSheet, setLang, setLive, setPalette, setRole, showConcept, useStore } from "../lib/store";
 import { Button, IconButton, Kbd } from "../components/ui";
 
-export function Topbar({ onMenu }: { onMenu: () => void }) {
+export function Topbar({ onMenu, embedded = false }: { onMenu: () => void; embedded?: boolean }) {
   const t = useT();
   const live = useStore((s) => s.live);
   const role = useStore((s) => s.role);
@@ -16,8 +16,8 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur-md sm:px-4">
-      <IconButton label="Meny" className="lg:hidden" onClick={onMenu}>
+    <header className={`${embedded ? "" : "sticky top-0"} z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur-md sm:px-4`}>
+      <IconButton label="Meny" className={embedded ? "hidden" : "lg:hidden"} onClick={onMenu}>
         <Menu size={18} />
       </IconButton>
       <button
@@ -57,6 +57,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         <select
           value={role}
           onChange={(e) => setRole(e.target.value as RoleKey)}
+          data-tour="role-select"
           className="h-8 rounded-lg border border-input bg-transparent px-2 text-[13px] font-medium text-foreground"
         >
           <option value="advisor">{t("role.advisor")}</option>
@@ -80,9 +81,11 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       >
         {lang === "nb" ? "EN" : "NB"}
       </button>
-      <Button variant="ghost" size="sm" icon={<ArrowLeft size={15} />} onClick={() => showConcept()} aria-label={t("top.back")}>
-        <span className="hidden xl:inline">{t("top.back")}</span>
-      </Button>
+      {!embedded && (
+        <Button variant="ghost" size="sm" icon={<ArrowLeft size={15} />} onClick={() => showConcept()} aria-label={t("top.back")}>
+          <span className="hidden xl:inline">{t("top.back")}</span>
+        </Button>
+      )}
     </header>
   );
 }

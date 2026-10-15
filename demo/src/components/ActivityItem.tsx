@@ -27,7 +27,7 @@ const TONE: Partial<Record<ActivityType, string>> = {
   ai: "bg-info-subtle text-info-subtle-foreground",
 };
 
-export function ActivityItem({ a, showOrg = true }: { a: Activity; showOrg?: boolean }) {
+export function ActivityItem({ a, showOrg = true, tourId }: { a: Activity; showOrg?: boolean; tourId?: string }) {
   const lang = useStore((s) => s.lang);
   const org = useStore((s) => (a.orgId ? s.db.orgs.find((o) => o.id === a.orgId) : undefined));
   const actor = useStore((s) => s.db.staff.find((p) => p.id === a.actorId));
@@ -40,6 +40,7 @@ export function ActivityItem({ a, showOrg = true }: { a: Activity; showOrg?: boo
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 420, damping: 34 }}
       className={`relative flex gap-3 rounded-lg px-2 py-2.5 ${recent ? "flash" : ""}`}
+      data-tour={tourId}
     >
       <span className={`mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full ${TONE[a.type] ?? "bg-secondary text-muted-foreground"}`}>{ICONS[a.type]}</span>
       <div className="min-w-0 flex-1">
@@ -50,7 +51,7 @@ export function ActivityItem({ a, showOrg = true }: { a: Activity; showOrg?: boo
         {a.body && <p className="mt-0.5 text-[13px] text-muted-foreground">{a.body}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {showOrg && org && (
-            <button type="button" className="font-medium text-link hover:underline" onClick={() => go({ page: "org", id: org.id })}>
+            <button type="button" className="font-medium text-link hover:underline" onClick={() => go({ page: "org", id: org.id })} data-tour={tourId ? `${tourId}-org` : undefined}>
               {org.name}
             </button>
           )}

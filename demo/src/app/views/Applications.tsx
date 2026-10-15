@@ -97,7 +97,7 @@ export function Applications() {
                   data-stage={stage}
                   className={`flex min-h-[420px] flex-col rounded-xl border p-2 transition-colors duration-150 ${isOver ? "border-ring bg-selected" : "border-border bg-secondary/40"}`}
                 >
-                  <header data-stage={stage} className="flex items-baseline gap-2 px-1.5 pt-1 pb-2">
+                  <header data-stage={stage} data-tour={`col-${stage}`} className="flex items-baseline gap-2 px-1.5 pt-1 pb-2">
                     <h2 className="text-sm font-semibold">{t(`apps.${stage}`)}</h2>
                     <span className="rounded bg-background px-1.5 text-xs font-medium tnum">
                       <Ticker value={cards.length} lang={lang} />
@@ -114,6 +114,7 @@ export function Applications() {
                             layoutId={`card-${app.id}`}
                             transition={{ type: "spring", stiffness: 420, damping: 34 }}
                             onPointerDown={(e) => onPointerDown(e, app)}
+                            data-tour={`card-${app.caseNo}`}
                             className="touch-none select-none"
                           >
                             <AppCard app={app} />

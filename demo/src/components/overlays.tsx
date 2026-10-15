@@ -39,7 +39,7 @@ export function Sheet({ open, onClose, title, subtitle, children, width = 520, f
                 <h2 className="truncate text-base font-semibold">{title}</h2>
                 {subtitle && <div className="mt-0.5 text-sm text-muted-foreground">{subtitle}</div>}
               </div>
-              <IconButton label={t("common.close")} onClick={onClose}>
+              <IconButton label={t("common.close")} onClick={onClose} data-tour="sheet-close">
                 <X size={18} />
               </IconButton>
             </header>

@@ -69,6 +69,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               key={it.page}
               type="button"
               aria-current={active(it.page) ? "page" : undefined}
+              data-tour={`nav-${it.page}`}
               onClick={() => {
                 go({ page: it.page });
                 onNavigate?.();

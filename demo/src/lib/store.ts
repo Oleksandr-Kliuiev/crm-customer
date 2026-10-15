@@ -39,6 +39,8 @@ export interface State {
   live: boolean;
   flash: Record<string, number>;
   sheet: Sheet;
+  /** The concept page's guided tour is driving the embedded demo (AI uses prepared answers, no live calls). */
+  tour: boolean;
 }
 
 const initialView = (): State["view"] => (location.hash.startsWith("#demo") ? "demo" : "concept");
@@ -55,6 +57,7 @@ let state: State = {
   live: true,
   flash: {},
   sheet: null,
+  tour: false,
 };
 
 const listeners = new Set<() => void>();
@@ -109,7 +112,17 @@ export function showConcept(anchor?: string): void {
 
 export function go(route: Route): void {
   setState((s) => ({ ...s, route, sheet: null, palette: false }));
-  window.scrollTo({ top: 0 });
+  document.getElementById("demo-main")?.scrollTo({ top: 0 });
+  if (state.view === "demo") window.scrollTo({ top: 0 });
+}
+
+/** Fresh synthetic data and a neutral screen: the guided tour always tells the same story. */
+export function resetDemo(): void {
+  setState((s) => ({ ...s, db: createDb(), toasts: [], sheet: null, palette: false, role: "advisor", route: { page: "today" }, flash: {} }));
+}
+
+export function setTour(tour: boolean): void {
+  setState((s) => ({ ...s, tour }));
 }
 
 export function openSheet(sheet: Sheet): void {

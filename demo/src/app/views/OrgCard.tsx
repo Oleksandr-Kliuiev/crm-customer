@@ -39,9 +39,11 @@ export function OrgCard({ id }: { id: string }) {
           </motion.h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span className="font-mono">{fmtOrgnr(org.orgnr)}</span>
-            <Badge tone="success">
-              <BadgeCheck size={12} /> {t("org.brreg")}
-            </Badge>
+            <span data-tour="org-brreg">
+              <Badge tone="success">
+                <BadgeCheck size={12} /> {t("org.brreg")}
+              </Badge>
+            </span>
             <Badge tone="info">{org.phase}</Badge>
             {org.tags.map((tg) => (
               <Tag key={tg} label={tg} hue={TAG_HUES[tg] ?? 1} />
@@ -52,7 +54,7 @@ export function OrgCard({ id }: { id: string }) {
           <Button icon={<Mail size={15} />} onClick={() => openSheet({ kind: "email", orgId: org.id, personId: people[0]?.id })}>
             {t("org.sendEmail")}
           </Button>
-          <Button variant="primary" icon={<Signature size={15} />} onClick={() => openSheet({ kind: "sign", orgId: org.id })}>
+          <Button variant="primary" icon={<Signature size={15} />} onClick={() => openSheet({ kind: "sign", orgId: org.id })} data-tour="org-sign">
             {t("org.sign")}
           </Button>
         </div>

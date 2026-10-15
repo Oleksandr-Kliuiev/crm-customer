@@ -1,6 +1,9 @@
-// Cost comparison model for the concept page. HubSpot figures are list prices in USD reported by independent pricing
-// overviews in October 2026 (HubSpot's own pricing page renders dynamically); the viewer is asked to use their invoice.
+// Value model for the concept page: money (HubSpot licence vs. own CRM running costs) and time (manual work the
+// system takes over). HubSpot figures are list prices in USD reported by independent pricing overviews in October
+// 2026 (HubSpot's own pricing page renders dynamically); the viewer is asked to use their own invoice. Every time
+// figure is an adjustable assumption, shown next to the result.
 export const USD_NOK = 10.5;
+export const WORK_WEEK_HOURS = 37.5;
 
 export interface HubspotPreset {
   id: "pro" | "pro10k" | "invoice";
@@ -33,6 +36,13 @@ export interface Inputs {
   maintHours: number;
   rate: number;
   years: 3 | 5;
+  appsPerYear: number;
+  minutesPerApp: number;
+  eventsPerYear: number;
+  hoursPerEvent: number;
+  orgsPerYear: number;
+  minutesPerOrg: number;
+  internalRate: number;
 }
 
 export const DEFAULTS: Inputs = {
@@ -43,22 +53,40 @@ export const DEFAULTS: Inputs = {
   maintHours: 8,
   rate: 850,
   years: 5,
+  appsPerYear: 80,
+  minutesPerApp: 45,
+  eventsPerYear: 20,
+  hoursPerEvent: 3,
+  orgsPerYear: 100,
+  minutesPerOrg: 6,
+  internalRate: 600,
 };
 
 export interface Result {
   hubspotMonthly: number;
   ownMonthly: number;
+  cashPerYear: number;
+  hoursSaved: number;
+  weeksSaved: number;
+  timeValuePerYear: number;
   months: number;
   hubspot: number[];
   own: number[];
   breakEvenMonth: number | null;
+  breakEvenWithTime: number | null;
   savings: number;
+}
+
+export function hoursSaved(i: Inputs): number {
+  return (i.appsPerYear * i.minutesPerApp) / 60 + i.eventsPerYear * i.hoursPerEvent + (i.orgsPerYear * i.minutesPerOrg) / 60;
 }
 
 export function compute(i: Inputs): Result {
   const preset = PRESETS.find((p) => p.id === i.preset)!;
   const hubspotMonthly = i.preset === "invoice" ? i.invoicePerYear / 12 : preset.usdPerMonth * USD_NOK;
   const ownMonthly = i.runPerMonth + i.maintHours * i.rate;
+  const hours = hoursSaved(i);
+  const timeValuePerYear = hours * i.internalRate;
   const months = i.years * 12;
   const hubspot: number[] = [];
   const own: number[] = [];
@@ -67,14 +95,19 @@ export function compute(i: Inputs): Result {
     own.push(i.investment + ownMonthly * m);
   }
   const gap = hubspotMonthly - ownMonthly;
-  const breakEvenMonth = gap > 0 ? Math.ceil(i.investment / gap) : null;
+  const gapWithTime = gap + timeValuePerYear / 12;
   return {
     hubspotMonthly,
     ownMonthly,
+    cashPerYear: gap * 12,
+    hoursSaved: hours,
+    weeksSaved: hours / WORK_WEEK_HOURS,
+    timeValuePerYear,
     months,
     hubspot,
     own,
-    breakEvenMonth: breakEvenMonth !== null && breakEvenMonth <= months ? breakEvenMonth : breakEvenMonth,
+    breakEvenMonth: gap > 0 ? Math.ceil(i.investment / gap) : null,
+    breakEvenWithTime: gapWithTime > 0 ? Math.ceil(i.investment / gapWithTime) : null,
     savings: hubspot[months]! - own[months]!,
   };
 }

@@ -17,7 +17,7 @@ interface Hit {
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/\s+/g, "");
 
-export function CommandPalette() {
+export function CommandPalette({ shortcut = true }: { shortcut?: boolean }) {
   const open = useStore((s) => s.palette);
   const db = useStore((s) => s.db);
   const [q, setQ] = useState("");
@@ -25,6 +25,7 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (!shortcut) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -33,7 +34,7 @@ export function CommandPalette() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, shortcut]);
 
   useEffect(() => {
     if (open) {
