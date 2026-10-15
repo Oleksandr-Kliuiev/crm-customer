@@ -1,0 +1,8 @@
+# The demo is its own pnpm root (not a member of the product workspace); same supply-chain settings as the root.
+minimumReleaseAge: 4320
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+strictDepBuilds: true
+allowBuilds:
+  esbuild: false
+  '@tailwindcss/oxide': false

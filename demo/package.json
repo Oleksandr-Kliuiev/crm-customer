@@ -1,0 +1,28 @@
+{
+  "name": "crm-concept-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Concept page and clickable demo of the CRM on synthetic data (not part of the product build).",
+  "scripts": {
+    "dev": "vite --port 5180 --strictPort",
+    "build": "tsc --noEmit && vite build && node scripts/make-artifact.mjs",
+    "preview": "vite preview --port 5181 --strictPort",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "1.49.0",
+    "motion": "13.5.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.3",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.1",
+    "tailwindcss": "4.3.3",
+    "typescript": "6.0.3",
+    "vite": "8.3.2"
+  }
+}

@@ -24,6 +24,7 @@ S1.1: монорепозиторий, платформа, очередь, при
 | Проверенные факты о сервисах, ценах и праве (с датой и источниками); Hostinger — §3.2, ИИ-провайдеры S3 — §3.3 | [feasibility.md](feasibility.md) §3, §5, §8 | — |
 | Порядок работы, статус стадий | [WORKFLOW.md](WORKFLOW.md) | — |
 | План проекта: релизы, этапы и чекпоинты S1–S5, календарь, внешние зависимости | [plan.md](plan.md) | — |
+| Концепт для клиента и кликабельное демо (синтетические данные, сравнение с HubSpot) | [../demo/README.md](../demo/README.md) | `demo/src/*`; не трогать при работе над продуктом |
 | Корневые скрипты, workspace, версии Node/pnpm, supply-chain настройки | `package.json`, `pnpm-workspace.yaml`, `.nvmrc` | `pnpm-lock.yaml` |
 | Общие tsconfig, ESLint (правила границ модулей и классов UI), Vitest | `packages/config/` (`tsconfig.base.json`, `eslint/index.js`, `eslint/module-boundaries.js`, `eslint/design-classes.js`, `eslint/ui-attribute-literals.js`, `vitest.shared.js`), корневые `eslint.config.js`, `vitest.config.ts` | — |
 | Платформа: конфигурация из env (Zod); секреты из `<ИМЯ>_FILE` (вне `local` — только так), контракт — [S1.3-local-prod.md](stages/S1.3-local-prod.md) §5 | `packages/core/src/platform/config/` (`load.ts`, `schema.ts` — `SECRET_VARIABLES`, `secrets.ts`), `.env.example` | — |
