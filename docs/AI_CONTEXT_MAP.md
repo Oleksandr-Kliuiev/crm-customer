@@ -14,6 +14,7 @@ S1.1: монорепозиторий, платформа, очередь, при
 | Контракты S1: схема, привилегии, очередь, сессии, маршруты | [stages/S1-contracts.md](stages/S1-contracts.md) | — |
 | Открытые технические вопросы | [backlog.md](backlog.md) | — |
 | Как писать код и тесты | [dev/conventions.md](dev/conventions.md) | — |
+| Чего хочет клиент: 12 пожеланий, границы, что подтверждено, а что допущение, вопросы без ответа | [client/client-context.md](client/client-context.md) | — |
 | Требования клиента | [source/prosjektplan.md](source/prosjektplan.md) | `Prosjektplan CRM-system.docx` (бинарный исходник) |
 | Архитектура: стиль, платформа (VPS, Docker Compose), доступ, учётные данные Entra | [architecture.md](architecture.md) §1–§6 | — |
 | Модули, структура репозитория, модель данных | [architecture.md](architecture.md) §7–§9 | — |
